@@ -35,6 +35,16 @@ Alternativa na nuvem: `npx eas-cli build --platform android --profile preview`.
 
 Para publicar o APK, use **Releases** do GitHub (anexe o arquivo). Não coloque o APK no histórico do git.
 
+### Release assinado pelo GitHub Actions
+
+O workflow `.github/workflows/release-apk.yml` gera o APK assinado e cria a Release. Para usar:
+
+1. Gere a chave uma vez (`keytool -genkeypair -storetype PKCS12 ...`) e guarde o `.jks` em local seguro. Sem ele não há como assinar atualizações.
+2. Cadastre em **Settings > Secrets and variables > Actions** (repository secrets): `RELEASE_KEYSTORE_BASE64` (o `.jks` em base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD`. As variáveis `EXPO_PUBLIC_SUPABASE_*` vêm do ambiente `github-pages`.
+3. Em **Actions > Release do APK > Run workflow** (branch `main`), informe a versão (ex.: `1.0.1`). A tag `v1.0.1` e a Release são criadas com o APK e o SHA-256.
+
+O `versionCode` usa o número da execução do workflow, então cada release instala por cima da anterior. Localmente, o plugin `plugins/withReleaseSigning.js` assina com a mesma chave se as variáveis `RELEASE_*` estiverem definidas; sem elas usa a chave de debug.
+
 ## PWA (iPhone)
 
 ```
