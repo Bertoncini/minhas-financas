@@ -1,7 +1,7 @@
 import { Session } from "@supabase/supabase-js";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { BankFilterContext, BankOption } from "./src/lib/bankFilter";
 import { PrivacyProvider, usePrivacy } from "./src/lib/privacy";
@@ -126,6 +126,42 @@ function Main() {
     return transactions.filter((t) => ids.has(t.account_id));
   }, [transactions, accountsF, bankEff]);
 
+  // Conta aberta a partir de Contas: o "voltar" do sistema retorna para Contas.
+  const openAccount = useCallback((id: string) => {
+    setAccountFilter(id);
+    setTab("tx");
+    if (Platform.OS === "web") window.history.pushState({ view: "account" }, "");
+  }, []);
+  const backToAccounts = useCallback(() => {
+    setAccountFilter(null);
+    setTab("accounts");
+  }, []);
+  const accountOpen = tab === "tx" && accountFilter !== null;
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    if (Platform.OS === "web") {
+      const onPop = () => backToAccounts();
+      window.addEventListener("popstate", onPop);
+      return () => window.removeEventListener("popstate", onPop);
+    }
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      backToAccounts();
+      return true;
+    });
+    return () => sub.remove();
+  }, [accountOpen, backToAccounts]);
+
+  // Na web, ao sair da conta pelo botão da tela ou pelo menu, descarta a entrada extra do histórico.
+  const leaveAccount = useCallback((next: () => void) => {
+    if (Platform.OS === "web" && window.history.state?.view === "account") {
+      window.history.back(); // dispara popstate -> backToAccounts
+      setTimeout(next, 0);
+    } else {
+      next();
+    }
+  }, []);
+
   const alerts = useMemo(() => buildAlerts(bills, payments, transactions, accounts), [bills, payments, transactions, accounts]);
   const categories = useMemo(() => {
     const used = transactions.map((t) => t.category).filter((c): c is string => !!c);
@@ -169,7 +205,7 @@ function Main() {
             <AccountsScreen
               accounts={accountsF} transactions={transactionsF} members={members}
               scope={scope} onScope={setScope} month={month}
-              onOpenAccount={(id) => { setAccountFilter(id); setTab("tx"); }}
+              onOpenAccount={openAccount}
             />
           )}
           {tab === "bills" && (
@@ -185,7 +221,7 @@ function Main() {
               scope={scope} onScope={setScope} month={month} onMonth={setMonth}
               accountFilter={accountFilter} onAccountFilter={setAccountFilter}
               onEdit={setEditing}
-              onBackToAccounts={() => { setAccountFilter(null); setTab("accounts"); }}
+              onBackToAccounts={() => leaveAccount(backToAccounts)}
             />
           )}
           {tab === "banks" && (
@@ -207,7 +243,7 @@ function Main() {
         <CategoryRulesScreen visible={showRules} rules={rules} transactions={transactions} onClose={() => setShowRules(false)} onChanged={load} />
         <View style={{ flexDirection: "row", backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border, paddingBottom: bottomPad }}>
           {TABS.map((t) => (
-            <Pressable key={t.key} onPress={() => { setAccountFilter(null); setTab(t.key); }} style={{ flex: 1, alignItems: "center", paddingTop: 10 }}>
+            <Pressable key={t.key} onPress={() => leaveAccount(() => { setAccountFilter(null); setTab(t.key); })} style={{ flex: 1, alignItems: "center", paddingTop: 10 }}>
               <Text style={{ fontSize: 20, color: tab === t.key ? colors.primary : colors.muted }}>{t.icon}</Text>
               <Text style={{ fontSize: 11, color: tab === t.key ? colors.text : colors.muted, marginTop: 2 }}>{t.label}</Text>
             </Pressable>

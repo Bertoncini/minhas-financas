@@ -46,8 +46,17 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
     <View style={{ flex: 1 }}>
       <View style={{ padding: 16, paddingBottom: 0 }}>
         {filteredAccount && (
-          <Pressable onPress={onBackToAccounts} hitSlop={10} style={{ marginBottom: 8, alignSelf: "flex-start" }}>
-            <Text style={{ color: colors.primary, fontWeight: "600", fontSize: 15 }}>‹ Voltar para contas</Text>
+          <Pressable
+            onPress={onBackToAccounts}
+            hitSlop={10}
+            accessibilityRole="button"
+            style={{
+              marginBottom: 10, alignSelf: "flex-start", flexDirection: "row", alignItems: "center",
+              paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.primary,
+            }}
+          >
+            <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 18, marginRight: 6, lineHeight: 20 }}>‹</Text>
+            <Text style={{ color: colors.primary, fontWeight: "600", fontSize: 15 }}>Voltar para contas</Text>
           </Pressable>
         )}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
