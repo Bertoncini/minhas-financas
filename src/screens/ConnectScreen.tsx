@@ -22,6 +22,7 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
 }) {
   const [token, setToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [syncingItem, setSyncingItem] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
 
@@ -35,8 +36,10 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
 
   async function sync(itemId?: string) {
     setBusy(true);
+    setSyncingItem(itemId ?? "ALL");
     const { error } = await supabase.functions.invoke("pluggy-sync", { body: itemId ? { itemId } : {} });
     setBusy(false);
+    setSyncingItem(null);
     if (error) {
       let detail = error.message;
       const ctx = (error as { context?: Response }).context;
@@ -84,7 +87,7 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
       </Card>
 
       <Button title="Conectar banco" onPress={openConnect} disabled={busy} />
-      <Button title="Sincronizar tudo" onPress={() => sync()} disabled={busy} secondary />
+      <Button title={syncingItem === "ALL" ? "Sincronizando..." : "Sincronizar tudo"} onPress={() => sync()} disabled={busy} secondary />
       <Button title="Regras de categoria" onPress={onOpenRules} secondary />
 
       {items.map((i) => {
@@ -114,7 +117,15 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
                 <Button title="Cancelar" onPress={() => setRenaming(null)} secondary />
               </>
             ) : mine ? (
-              <View style={{ flexDirection: "row", marginTop: 8 }}>
+              <>
+              <View style={{ marginTop: 8 }}>
+                <Button
+                  title={syncingItem === i.item_id ? "Atualizando..." : "Atualizar este banco"}
+                  onPress={() => sync(i.item_id)}
+                  disabled={busy}
+                />
+              </View>
+              <View style={{ flexDirection: "row" }}>
                 <View style={{ flex: 1, marginRight: 6 }}>
                   <Button title="Renomear" onPress={() => { setRenaming(i.id); setNewName(i.display_name ?? itemLabels[i.id]); }} secondary />
                 </View>
@@ -122,6 +133,7 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
                   <Button title="Remover" onPress={() => remove(i)} secondary />
                 </View>
               </View>
+              </>
             ) : null}
           </Card>
         );

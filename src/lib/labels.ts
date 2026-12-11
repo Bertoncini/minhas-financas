@@ -2,6 +2,8 @@ import { Account } from "./supabase";
 
 export interface PluggyItemRow {
   id: string;
+  /** id do item no Pluggy (usado para sincronizar). */
+  item_id: string;
   owner_id: string;
   connector_name: string | null;
   display_name: string | null;
