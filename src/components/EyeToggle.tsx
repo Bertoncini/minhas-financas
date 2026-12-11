@@ -1,8 +1,12 @@
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
+import Svg, { Circle, Line, Path } from "react-native-svg";
 import { usePrivacy } from "../lib/privacy";
 import { colors } from "../theme";
 
-/** Olho aberto = valores visíveis. Olho riscado = valores escondidos. Desenhado só com Views. */
+// Contorno de olho em formato de amêndoa, em uma grade de 24x24.
+const EYE_PATH = "M1.5 12C4 7 7.8 4.5 12 4.5C16.2 4.5 20 7 22.5 12C20 17 16.2 19.5 12 19.5C7.8 19.5 4 17 1.5 12Z";
+
+/** Olho aberto = valores visíveis. Olho riscado = valores escondidos. */
 export function EyeToggle() {
   const { hidden, toggle } = usePrivacy();
   const color = hidden ? colors.primary : colors.muted;
@@ -14,24 +18,17 @@ export function EyeToggle() {
       accessibilityLabel={hidden ? "Mostrar valores" : "Esconder valores"}
       style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
     >
-      <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
-        <View
-          style={{
-            width: 26, height: 16, borderRadius: 9, borderWidth: 2, borderColor: color,
-            alignItems: "center", justifyContent: "center",
-          }}
-        >
-          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
-        </View>
+      <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+        <Path d={EYE_PATH} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+        <Circle cx={12} cy={12} r={3.2} stroke={color} strokeWidth={1.8} />
         {hidden && (
-          <View
-            style={{
-              position: "absolute", width: 32, height: 2.5, borderRadius: 2, backgroundColor: color,
-              transform: [{ rotate: "-40deg" }],
-            }}
-          />
+          <>
+            {/* faixa na cor do fundo para a risca não se misturar com o contorno */}
+            <Line x1={4} y1={20} x2={20} y2={4} stroke={colors.bg} strokeWidth={4.2} strokeLinecap="round" />
+            <Line x1={4} y1={20} x2={20} y2={4} stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+          </>
         )}
-      </View>
+      </Svg>
     </Pressable>
   );
 }
