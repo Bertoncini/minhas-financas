@@ -58,3 +58,22 @@ export interface Member {
   user_id: string;
   display_name: string;
 }
+
+const PAGE_SIZE = 1000;
+
+/** Lê todas as transações do grupo, página por página. */
+export async function fetchAllTransactions(): Promise<Transaction[]> {
+  const out: Transaction[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("transactions")
+      .select("id, owner_id, account_id, description, amount, type, date, category, category_override")
+      .order("date", { ascending: false })
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return out;
+}

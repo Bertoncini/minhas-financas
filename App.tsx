@@ -10,7 +10,7 @@ import { Bill, BillPayment, buildAlerts } from "./src/lib/bills";
 import { itemLabel, labelAccounts, PluggyItemRow } from "./src/lib/labels";
 import { applyCategories, Scope, suggestPattern } from "./src/lib/finance";
 import { BillsScreen } from "./src/screens/BillsScreen";
-import { Account, CategoryRule, isConfigured, Member, supabase, Transaction } from "./src/lib/supabase";
+import { Account, CategoryRule, fetchAllTransactions, isConfigured, Member, supabase, Transaction } from "./src/lib/supabase";
 import { CategoryRulesScreen } from "./src/screens/CategoryRulesScreen";
 import { AccountsScreen } from "./src/screens/AccountsScreen";
 import { AuthScreen } from "./src/screens/AuthScreen";
@@ -81,8 +81,7 @@ function Main() {
     const [m, a, t, r, b, p, it] = await Promise.all([
       supabase.from("household_members").select("user_id, display_name"),
       supabase.from("accounts").select("id, owner_id, pluggy_item_id, name, type, subtype, balance, credit_limit, available_credit, due_date, close_date"),
-      supabase.from("transactions").select("id, owner_id, account_id, description, amount, type, date, category, category_override")
-        .order("date", { ascending: false }).limit(2000),
+      fetchAllTransactions().then((data) => ({ data })).catch(() => ({ data: null })),
       supabase.from("category_rules").select("id, household_id, pattern, category").order("created_at"),
       supabase.from("bills").select("id, household_id, name, pattern, expected_amount, due_day, frequency, due_month, active, created_at").order("name"),
       supabase.from("bill_payments").select("id, bill_id, period, amount"),
@@ -94,7 +93,7 @@ function Main() {
     setPayments(p.data ?? []);
     setMembers(m.data ?? []);
     setAccounts(a.data ?? []);
-    setTransactions(t.data ?? []);
+    if (t.data) setTransactions(t.data);
   }, []);
 
   useEffect(() => {

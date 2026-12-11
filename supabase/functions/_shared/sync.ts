@@ -40,14 +40,13 @@ interface CursorPage<T> {
   next: string | null;
 }
 
-const DAYS_BACK = 90;
 
 export async function fetchItem(apiKey: string, itemId: string): Promise<PluggyItem> {
   return await pluggyGet<PluggyItem>(apiKey, `/items/${encodeURIComponent(itemId)}`);
 }
 
 /**
- * Grava item, contas e transações dos últimos 90 dias. Idempotente (upsert).
+ * Grava item, contas e transações desde 1º de janeiro do ano atual. Idempotente (upsert).
  * O chamador garante que `userId` é o dono do item. Retorna o número de transações gravadas.
  */
 export async function syncItem(
@@ -84,7 +83,9 @@ export async function syncItem(
     apiKey,
     `/accounts?itemId=${encodeURIComponent(itemId)}`,
   );
-  const from = new Date(Date.now() - DAYS_BACK * 86400_000).toISOString().slice(0, 10);
+  // Busca desde 1º de janeiro do ano atual. O Pluggy guarda até cerca de 12 meses, então
+  // o que existir antes dessa data só vem quando o ano virar e o app já tiver gravado.
+  const from = `${new Date().getUTCFullYear()}-01-01`;
   let txCount = 0;
 
   for (const acc of accounts.results) {
