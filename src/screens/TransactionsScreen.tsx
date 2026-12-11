@@ -20,9 +20,10 @@ interface Props {
   accountFilter: string | null;
   onAccountFilter: (id: string | null) => void;
   onEdit: (t: Transaction) => void;
+  onBackToAccounts: () => void;
 }
 
-export function TransactionsScreen({ transactions, accounts, members, scope, onScope, month, onMonth, accountFilter, onAccountFilter, onEdit }: Props) {
+export function TransactionsScreen({ transactions, accounts, members, scope, onScope, month, onMonth, accountFilter, onAccountFilter, onEdit, onBackToAccounts }: Props) {
   const [kind, setKind] = useState<Kind>("ALL");
   const [query, setQuery] = useState("");
 
@@ -44,6 +45,11 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
   return (
     <View style={{ flex: 1 }}>
       <View style={{ padding: 16, paddingBottom: 0 }}>
+        {filteredAccount && (
+          <Pressable onPress={onBackToAccounts} hitSlop={10} style={{ marginBottom: 8, alignSelf: "flex-start" }}>
+            <Text style={{ color: colors.primary, fontWeight: "600", fontSize: 15 }}>‹ Voltar para contas</Text>
+          </Pressable>
+        )}
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
           <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700" }}>Transações</Text>
           <EyeToggle />

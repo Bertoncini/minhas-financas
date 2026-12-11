@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { BankFilterContext, BankOption } from "./src/lib/bankFilter";
 import { PrivacyProvider, usePrivacy } from "./src/lib/privacy";
 import { CategoryEditor, DEFAULT_CATEGORIES } from "./src/components/CategoryEditor";
 import { BillEditor, BillEditorState } from "./src/components/BillEditor";
@@ -55,6 +56,7 @@ function Main() {
   const [scope, setScope] = useState<Scope>("ALL");
   const [month, setMonth] = useState(currentMonth());
   const [accountFilter, setAccountFilter] = useState<string | null>(null);
+  const [bank, setBank] = useState<string>("ALL");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -68,6 +70,7 @@ function Main() {
         setTab("home");
         setScope("ALL");
         setAccountFilter(null);
+        setBank("ALL");
         setMonth(currentMonth());
       }
     });
@@ -107,6 +110,22 @@ function Main() {
     () => Object.fromEntries(items.map((i) => [i.id, itemLabel(i, rawAccounts.filter((a) => a.pluggy_item_id === i.id))])),
     [items, rawAccounts],
   );
+  // Filtro por banco (conexão): vale para Resumo, Contas e Transações.
+  const visibleBanks: BankOption[] = useMemo(
+    () => items.filter((i) => scope === "ALL" || i.owner_id === scope).map((i) => ({ id: i.id, label: itemLabels[i.id] ?? "Banco", owner_id: i.owner_id })),
+    [items, itemLabels, scope],
+  );
+  const bankEff = visibleBanks.some((b) => b.id === bank) ? bank : "ALL";
+  const accountsF = useMemo(
+    () => (bankEff === "ALL" ? accounts : accounts.filter((a) => a.pluggy_item_id === bankEff)),
+    [accounts, bankEff],
+  );
+  const transactionsF = useMemo(() => {
+    if (bankEff === "ALL") return transactions;
+    const ids = new Set(accountsF.map((a) => a.id));
+    return transactions.filter((t) => ids.has(t.account_id));
+  }, [transactions, accountsF, bankEff]);
+
   const alerts = useMemo(() => buildAlerts(bills, payments, transactions, accounts), [bills, payments, transactions, accounts]);
   const categories = useMemo(() => {
     const used = transactions.map((t) => t.category).filter((c): c is string => !!c);
@@ -136,18 +155,19 @@ function Main() {
     const memberNames = Object.fromEntries(members.map((m) => [m.user_id, m.display_name]));
     const me = memberNames[session.user.id] ?? "";
     content = (
+      <BankFilterContext.Provider value={{ banks: visibleBanks, bank: bankEff, setBank }}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
           {tab === "home" && (
             <DashboardScreen
-              transactions={transactions} accounts={accounts} members={members}
+              transactions={transactionsF} accounts={accountsF} members={members}
               scope={scope} onScope={setScope} month={month} onMonth={setMonth} userName={me}
               alerts={alerts} onOpenBills={() => setTab("bills")}
             />
           )}
           {tab === "accounts" && (
             <AccountsScreen
-              accounts={accounts} transactions={transactions} members={members}
+              accounts={accountsF} transactions={transactionsF} members={members}
               scope={scope} onScope={setScope} month={month}
               onOpenAccount={(id) => { setAccountFilter(id); setTab("tx"); }}
             />
@@ -161,10 +181,11 @@ function Main() {
           )}
           {tab === "tx" && (
             <TransactionsScreen
-              transactions={transactions} accounts={accounts} members={members}
+              transactions={transactionsF} accounts={accountsF} members={members}
               scope={scope} onScope={setScope} month={month} onMonth={setMonth}
               accountFilter={accountFilter} onAccountFilter={setAccountFilter}
               onEdit={setEditing}
+              onBackToAccounts={() => { setAccountFilter(null); setTab("accounts"); }}
             />
           )}
           {tab === "banks" && (
@@ -186,13 +207,14 @@ function Main() {
         <CategoryRulesScreen visible={showRules} rules={rules} transactions={transactions} onClose={() => setShowRules(false)} onChanged={load} />
         <View style={{ flexDirection: "row", backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border, paddingBottom: bottomPad }}>
           {TABS.map((t) => (
-            <Pressable key={t.key} onPress={() => setTab(t.key)} style={{ flex: 1, alignItems: "center", paddingTop: 10 }}>
+            <Pressable key={t.key} onPress={() => { setAccountFilter(null); setTab(t.key); }} style={{ flex: 1, alignItems: "center", paddingTop: 10 }}>
               <Text style={{ fontSize: 20, color: tab === t.key ? colors.primary : colors.muted }}>{t.icon}</Text>
               <Text style={{ fontSize: 11, color: tab === t.key ? colors.text : colors.muted, marginTop: 2 }}>{t.label}</Text>
             </Pressable>
           ))}
         </View>
       </View>
+      </BankFilterContext.Provider>
     );
   }
 
