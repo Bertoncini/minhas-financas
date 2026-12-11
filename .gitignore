@@ -51,3 +51,5 @@ release/*.apk
 
 .idea/
 /functions
+
+/.signing
