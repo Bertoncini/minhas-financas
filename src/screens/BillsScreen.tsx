@@ -7,6 +7,7 @@ import { brl } from "../lib/finance";
 import { Account, supabase, Transaction } from "../lib/supabase";
 import { colors } from "../theme";
 import { Button, Card } from "../ui";
+import { EyeToggle } from "../components/EyeToggle";
 
 interface Props {
   bills: Bill[];
@@ -62,7 +63,10 @@ export function BillsScreen({ bills, payments, transactions, accounts, household
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-      <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700" }}>Contas fixas</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700" }}>Contas fixas</Text>
+        <EyeToggle />
+      </View>
       <MonthBar month={month} onChange={onMonth} />
 
       <Card>

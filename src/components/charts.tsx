@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 import { brl, daysInMonth, firstWeekday } from "../lib/finance";
+import { isHidden } from "../lib/privacyState";
 import { colors } from "../theme";
 
 /** Barra única dividida em segmentos proporcionais (saldo por conta). */
@@ -43,7 +44,7 @@ export function VBars({ items, highlight }: { items: { label: string; value: num
       {items.map((i) => (
         <View key={i.key} style={{ flex: 1, alignItems: "center" }}>
           <Text style={{ color: colors.muted, fontSize: 10, marginBottom: 4 }}>
-            {i.value > 0 ? Math.round(i.value / 100) / 10 + "k" : ""}
+            {i.value > 0 ? (isHidden() ? "•" : Math.round(i.value / 100) / 10 + "k") : ""}
           </Text>
           <View
             style={{

@@ -5,6 +5,7 @@ import { brl, isExpense, Scope } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors, palette } from "../theme";
 import { Card } from "../ui";
+import { EyeToggle } from "../components/EyeToggle";
 
 interface Props {
   accounts: Account[];
@@ -34,7 +35,10 @@ export function AccountsScreen({ accounts, transactions, members, scope, onScope
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-      <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700", marginBottom: 12 }}>Contas e cartões</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+        <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700" }}>Contas e cartões</Text>
+        <EyeToggle />
+      </View>
       <ScopeBar members={members} scope={scope} onChange={onScope} />
 
       {visible.map((m) => {

@@ -5,6 +5,7 @@ import { brl, isExpense, Scope } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors } from "../theme";
 import { Chip, Input } from "../ui";
+import { EyeToggle } from "../components/EyeToggle";
 
 type Kind = "ALL" | "BANK" | "CREDIT";
 
@@ -43,7 +44,10 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
   return (
     <View style={{ flex: 1 }}>
       <View style={{ padding: 16, paddingBottom: 0 }}>
-        <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700", marginBottom: 12 }}>Transações</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+          <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700" }}>Transações</Text>
+          <EyeToggle />
+        </View>
         <ScopeBar members={members} scope={scope} onChange={onScope} />
         <View style={{ flexDirection: "row", marginTop: 10 }}>
           <Chip label="Tudo" active={kind === "ALL"} onPress={() => setKind("ALL")} />

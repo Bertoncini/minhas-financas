@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { PrivacyProvider, usePrivacy } from "./src/lib/privacy";
 import { CategoryEditor, DEFAULT_CATEGORIES } from "./src/components/CategoryEditor";
 import { BillEditor, BillEditorState } from "./src/components/BillEditor";
 import { Bill, BillPayment, buildAlerts } from "./src/lib/bills";
@@ -36,6 +37,7 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 
 function Main() {
   const insets = useSafeAreaInsets();
+  usePrivacy(); // redesenha a tela inteira ao mostrar ou esconder valores
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [household, setHousehold] = useState<Household | null | undefined>(undefined);
@@ -209,7 +211,9 @@ function Main() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <Main />
+      <PrivacyProvider>
+        <Main />
+      </PrivacyProvider>
     </SafeAreaProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { isHidden, MASK } from "./privacyState";
 import { Account, CategoryRule, Transaction } from "./supabase";
 
 /** Maiúsculas e sem acento, para comparar trechos de descrição. */
@@ -68,7 +69,8 @@ export function monthLabel(key: string): string {
 }
 export const shortMonth = (key: string) => MONTHS[Number(key.split("-")[1]) - 1].slice(0, 3);
 
-export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const brl = (n: number) =>
+  isHidden() ? `R$ ${MASK}` : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const brlShort = (n: number) =>
   Math.abs(n) >= 1000 ? `R$ ${(n / 1000).toFixed(1).replace(".", ",")} mil` : brl(n);
 

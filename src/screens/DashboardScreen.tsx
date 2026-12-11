@@ -7,6 +7,8 @@ import { MonthBar, ScopeBar } from "../components/filters";
 import { brl, dayKey, isExpense, isIncome, monthKeyOf, monthLabel, Scope, shiftMonth, shortMonth } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors, palette } from "../theme";
+import { EyeToggle } from "../components/EyeToggle";
+import { Donut } from "../components/Donut";
 import { Card, SectionTitle } from "../ui";
 
 interface Props {
@@ -70,6 +72,11 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
     .slice(0, 6)
     .map(([label, value], i) => ({ label, value, color: palette[i % palette.length] }));
 
+  const sortedCategories = Object.entries(stats.byCategory).sort((a, b) => b[1] - a[1]);
+  const top10 = sortedCategories.slice(0, 10).map(([label, value], i) => ({ label, value, color: palette[i % palette.length] }));
+  const othersTotal = sortedCategories.slice(10).reduce((s, [, v]) => s + v, 0);
+  const donutItems = othersTotal > 0 ? [...top10, { label: "Outras", value: othersTotal, color: colors.muted }] : top10;
+
   const last6 = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5)).map((k) => ({
     key: k,
     label: shortMonth(k),
@@ -84,8 +91,13 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-      <Text style={{ color: colors.muted }}>Olá,</Text>
-      <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700", marginBottom: 12 }}>{userName}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+        <View>
+          <Text style={{ color: colors.muted }}>Olá,</Text>
+          <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700" }}>{userName}</Text>
+        </View>
+        <EyeToggle />
+      </View>
       <ScopeBar members={members} scope={scope} onChange={(s) => { onScope(s); setSelectedDay(null); }} />
 
       <BillAlerts alerts={alerts} onPress={onOpenBills} />
@@ -128,6 +140,15 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
           <Text style={{ color: variation > 0 ? colors.red : colors.green }}>
             {variation > 0 ? "▲" : "▼"} {Math.abs(variation).toFixed(0)}% em relação ao mês anterior
           </Text>
+        )}
+      </Card>
+
+      <Card style={{ marginTop: 12 }}>
+        <SectionTitle>Top 10 categorias</SectionTitle>
+        {donutItems.length ? (
+          <Donut items={donutItems} centerLabel="Gastos no mês" />
+        ) : (
+          <Text style={{ color: colors.muted }}>Sem gastos no mês.</Text>
         )}
       </Card>
 

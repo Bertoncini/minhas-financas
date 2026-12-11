@@ -12,4 +12,4 @@ export const colors = {
 };
 
 // Cores para distinguir contas e categorias.
-export const palette = ["#FFC857", "#3DDC97", "#7C5CFF", "#4CC9F0", "#FF6B6B", "#F78FB3", "#A3E635", "#FB923C"];
+export const palette = ["#FFC857", "#3DDC97", "#7C5CFF", "#4CC9F0", "#FF6B6B", "#F78FB3", "#A3E635", "#FB923C", "#2DD4BF", "#E879F9"];

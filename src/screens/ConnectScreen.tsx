@@ -8,6 +8,7 @@ import { Account, supabase } from "../lib/supabase";
 import { colors } from "../theme";
 import { PluggyWidget } from "../components/PluggyWidget";
 import { Button, Card, Input } from "../ui";
+import { EyeToggle } from "../components/EyeToggle";
 
 export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabels, accounts, onSynced, onOpenRules }: {
   userId: string;
@@ -71,7 +72,10 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
-      <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700", marginBottom: 12 }}>Bancos</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+        <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700" }}>Bancos</Text>
+        <EyeToggle />
+      </View>
 
       <Card style={{ marginBottom: 12 }}>
         <Text style={{ color: colors.muted }}>Código de convite do grupo</Text>
