@@ -1,0 +1,89 @@
+import { useMemo, useState } from "react";
+import { FlatList, Pressable, Text, View } from "react-native";
+import { MonthBar, ScopeBar } from "../components/filters";
+import { brl, isExpense, Scope } from "../lib/finance";
+import { Account, Member, Transaction } from "../lib/supabase";
+import { colors } from "../theme";
+import { Chip, Input } from "../ui";
+
+type Kind = "ALL" | "BANK" | "CREDIT";
+
+interface Props {
+  transactions: Transaction[];
+  accounts: Account[];
+  members: Member[];
+  scope: Scope;
+  onScope: (s: Scope) => void;
+  month: string;
+  onMonth: (m: string) => void;
+  accountFilter: string | null;
+  onAccountFilter: (id: string | null) => void;
+  onEdit: (t: Transaction) => void;
+}
+
+export function TransactionsScreen({ transactions, accounts, members, scope, onScope, month, onMonth, accountFilter, onAccountFilter, onEdit }: Props) {
+  const [kind, setKind] = useState<Kind>("ALL");
+  const [query, setQuery] = useState("");
+
+  const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const nameById = useMemo(() => new Map(members.map((m) => [m.user_id, m.display_name])), [members]);
+
+  const filtered = transactions.filter((t) => {
+    if (t.date.slice(0, 7) !== month) return false;
+    if (scope !== "ALL" && t.owner_id !== scope) return false;
+    if (accountFilter && t.account_id !== accountFilter) return false;
+    if (kind !== "ALL" && accById.get(t.account_id)?.type !== kind) return false;
+    if (query && !(t.description ?? "").toLowerCase().includes(query.toLowerCase())) return false;
+    return true;
+  });
+
+  const spent = filtered.filter((t) => isExpense(t, accById.get(t.account_id))).reduce((s, t) => s + Math.abs(t.amount), 0);
+  const filteredAccount = accountFilter ? accById.get(accountFilter) : null;
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ padding: 16, paddingBottom: 0 }}>
+        <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700", marginBottom: 12 }}>Transações</Text>
+        <ScopeBar members={members} scope={scope} onChange={onScope} />
+        <View style={{ flexDirection: "row", marginTop: 10 }}>
+          <Chip label="Tudo" active={kind === "ALL"} onPress={() => setKind("ALL")} />
+          <Chip label="Conta" active={kind === "BANK"} onPress={() => setKind("BANK")} />
+          <Chip label="Cartão" active={kind === "CREDIT"} onPress={() => setKind("CREDIT")} />
+        </View>
+        {filteredAccount && (
+          <View style={{ flexDirection: "row", marginTop: 6 }}>
+            <Chip label={`${filteredAccount.name}  ✕`} active onPress={() => onAccountFilter(null)} />
+          </View>
+        )}
+        <Input placeholder="Buscar" value={query} onChangeText={setQuery} />
+        <MonthBar month={month} onChange={onMonth} />
+        <Text style={{ color: colors.muted, marginBottom: 8 }}>
+          Gastos: <Text style={{ color: colors.text, fontWeight: "700" }}>{brl(spent)}</Text>
+        </Text>
+      </View>
+      <FlatList
+        data={filtered}
+        keyExtractor={(t) => t.id}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        ListEmptyComponent={<Text style={{ color: colors.muted, paddingVertical: 16 }}>Nenhuma transação neste período.</Text>}
+        renderItem={({ item: t }) => {
+          const expense = isExpense(t, accById.get(t.account_id));
+          return (
+            <Pressable onPress={() => onEdit(t)} style={{ flexDirection: "row", paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border }}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={{ color: colors.text, fontWeight: "600" }} numberOfLines={1}>{t.description ?? "Sem descrição"}</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
+                  {t.date.slice(0, 10).split("-").reverse().join("/")} · {nameById.get(t.owner_id)} · {accById.get(t.account_id)?.name}
+                </Text>
+                {t.category && <Text style={{ color: t.category !== t.category_original ? colors.primary : colors.muted, fontSize: 12 }}>{t.category} ?</Text>}
+              </View>
+              <Text style={{ color: expense ? colors.red : colors.green, fontWeight: "700" }}>
+                {expense ? "-" : "+"}{brl(Math.abs(t.amount))}
+              </Text>
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
+}

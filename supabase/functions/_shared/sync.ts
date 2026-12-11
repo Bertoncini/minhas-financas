@@ -1,0 +1,141 @@
+import { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { HttpError, pluggyGet } from "./pluggy.ts";
+
+interface PluggyItem {
+  id: string;
+  status: string;
+  clientUserId?: string | null;
+  connector?: { name?: string };
+}
+interface PluggyAccount {
+  id: string;
+  type: string;
+  subtype?: string;
+  name: string;
+  marketingName?: string;
+  balance?: number;
+  currencyCode?: string;
+  creditData?: {
+    creditLimit?: number | null;
+    availableCreditLimit?: number | null;
+    balanceCloseDate?: string | null;
+    balanceDueDate?: string | null;
+  } | null;
+}
+interface PluggyTransaction {
+  id: string;
+  description?: string;
+  amount: number;
+  type: string;
+  date: string;
+  category?: string;
+  categoryTranslated?: string;
+  status?: string;
+}
+interface Page<T> {
+  results: T[];
+}
+interface CursorPage<T> {
+  results: T[];
+  next: string | null;
+}
+
+const DAYS_BACK = 90;
+
+export async function fetchItem(apiKey: string, itemId: string): Promise<PluggyItem> {
+  return await pluggyGet<PluggyItem>(apiKey, `/items/${encodeURIComponent(itemId)}`);
+}
+
+/**
+ * Grava item, contas e transações dos últimos 90 dias. Idempotente (upsert).
+ * O chamador garante que `userId` é o dono do item. Retorna o número de transações gravadas.
+ */
+export async function syncItem(
+  admin: SupabaseClient,
+  apiKey: string,
+  userId: string,
+  householdId: string,
+  item: PluggyItem,
+): Promise<number> {
+  const itemId = item.id;
+
+  const { data: existing } = await admin
+    .from("pluggy_items")
+    .select("id, owner_id")
+    .eq("item_id", itemId)
+    .maybeSingle();
+  if (existing && existing.owner_id !== userId) throw new HttpError(403, "item owned by another user");
+
+  const { data: row, error: itemErr } = await admin
+    .from("pluggy_items")
+    .upsert({
+      household_id: householdId,
+      owner_id: userId,
+      item_id: itemId,
+      connector_name: item.connector?.name ?? null,
+      status: item.status,
+      last_synced_at: new Date().toISOString(),
+    }, { onConflict: "item_id" })
+    .select("id")
+    .single();
+  if (itemErr) throw itemErr;
+
+  const accounts = await pluggyGet<Page<PluggyAccount>>(
+    apiKey,
+    `/accounts?itemId=${encodeURIComponent(itemId)}`,
+  );
+  const from = new Date(Date.now() - DAYS_BACK * 86400_000).toISOString().slice(0, 10);
+  let txCount = 0;
+
+  for (const acc of accounts.results) {
+    const { data: accRow, error: accErr } = await admin
+      .from("accounts")
+      .upsert({
+        household_id: householdId,
+        owner_id: userId,
+        pluggy_item_id: row.id,
+        pluggy_id: acc.id,
+        type: acc.type,
+        subtype: acc.subtype ?? null,
+        name: acc.marketingName ?? acc.name,
+        balance: acc.balance ?? null,
+        currency: acc.currencyCode ?? "BRL",
+        credit_limit: acc.creditData?.creditLimit ?? null,
+        available_credit: acc.creditData?.availableCreditLimit ?? null,
+        due_date: acc.creditData?.balanceDueDate?.slice(0, 10) ?? null,
+        close_date: acc.creditData?.balanceCloseDate?.slice(0, 10) ?? null,
+      }, { onConflict: "pluggy_id" })
+      .select("id")
+      .single();
+    if (accErr) throw accErr;
+
+    // GET /transactions foi descontinuado (410). Usa o endpoint v2 com cursor.
+    let after: string | null = null;
+    do {
+      const res: CursorPage<PluggyTransaction> = await pluggyGet(
+        apiKey,
+        `/v2/transactions?accountId=${acc.id}&dateFrom=${from}` +
+          (after ? `&after=${encodeURIComponent(after)}` : ""),
+      );
+      after = res.next ? new URL(res.next, "https://api.pluggy.ai").searchParams.get("after") : null;
+      const rows = res.results.map((t) => ({
+        household_id: householdId,
+        owner_id: userId,
+        account_id: accRow.id,
+        pluggy_id: t.id,
+        description: t.description ?? null,
+        amount: t.amount,
+        type: t.type,
+        date: t.date,
+        category: t.categoryTranslated ?? t.category ?? null,
+        status: t.status ?? null,
+      }));
+      if (rows.length) {
+        const { error } = await admin.from("transactions").upsert(rows, { onConflict: "pluggy_id" });
+        if (error) throw error;
+        txCount += rows.length;
+      }
+    } while (after);
+  }
+  return txCount;
+}
