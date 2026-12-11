@@ -3,6 +3,7 @@ import { Modal, ScrollView, Text, View } from "react-native";
 import { Alert } from "../lib/dialog";
 import { norm } from "../lib/finance";
 import { CategoryRule, supabase, Transaction } from "../lib/supabase";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../theme";
 import { Button, Card, Input } from "../ui";
 
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function CategoryRulesScreen({ visible, rules, transactions, onClose, onChanged }: Props) {
+  const insets = useSafeAreaInsets();
   const [editing, setEditing] = useState<string | null>(null);
   const [pattern, setPattern] = useState("");
   const [category, setCategory] = useState("");
@@ -67,8 +69,8 @@ export function CategoryRulesScreen({ visible, rules, transactions, onClose, onC
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 40 }}>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 24) }}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + insets.bottom }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700", marginBottom: 4 }}>Regras de categoria</Text>
           <Text style={{ color: colors.muted, marginBottom: 12 }}>
             Descrições que começam com o trecho recebem a categoria da regra. Crie regras tocando numa transação.

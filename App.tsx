@@ -1,7 +1,8 @@
 import { Session } from "@supabase/supabase-js";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StatusBar as RNStatusBar, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CategoryEditor, DEFAULT_CATEGORIES } from "./src/components/CategoryEditor";
 import { BillEditor, BillEditorState } from "./src/components/BillEditor";
 import { Bill, BillPayment, buildAlerts } from "./src/lib/bills";
@@ -33,7 +34,8 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "banks", label: "Bancos", icon: "⚙" },
 ];
 
-export default function App() {
+function Main() {
+  const insets = useSafeAreaInsets();
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [household, setHousehold] = useState<Household | null | undefined>(undefined);
@@ -112,8 +114,8 @@ export default function App() {
 
   const isWeb = Platform.OS === "web";
   // Na web (PWA no iPhone) usa a área segura do aparelho em vez da altura da barra de status.
-  const top: any = isWeb ? "env(safe-area-inset-top)" : RNStatusBar.currentHeight ?? 40;
-  const bottomPad: any = isWeb ? "calc(env(safe-area-inset-bottom) + 12px)" : 12;
+  const top: any = isWeb ? "env(safe-area-inset-top)" : insets.top;
+  const bottomPad: any = isWeb ? "calc(env(safe-area-inset-bottom) + 12px)" : insets.bottom + 12;
 
   if (!isConfigured) {
     return (
@@ -200,5 +202,14 @@ export default function App() {
         {content}
       </View>
     </View>
+  );
+}
+
+// Android 15+ desenha o app sob as barras do sistema: os insets mantêm o conteúdo visível.
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <Main />
+    </SafeAreaProvider>
   );
 }

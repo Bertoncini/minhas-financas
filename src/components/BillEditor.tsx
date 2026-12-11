@@ -4,6 +4,7 @@ import { Alert } from "../lib/dialog";
 import { Bill, parseMoney } from "../lib/bills";
 import { shortMonth } from "../lib/finance";
 import { supabase } from "../lib/supabase";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../theme";
 import { Button, Chip, Input } from "../ui";
 
@@ -27,6 +28,7 @@ export function BillEditor({ state, householdId, onClose, onChanged }: {
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [pattern, setPattern] = useState("");
   const [day, setDay] = useState("");
@@ -90,7 +92,7 @@ export function BillEditor({ state, householdId, onClose, onChanged }: {
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
-        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "92%", padding: 16 }}>
+        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "92%", padding: 16, paddingBottom: 16 + insets.bottom }}>
           <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={{ color: colors.text, fontSize: 20, fontWeight: "700", marginBottom: 8 }}>
               {state.bill ? "Editar conta fixa" : "Nova conta fixa"}

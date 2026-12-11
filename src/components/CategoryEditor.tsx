@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from "r
 import { Alert } from "../lib/dialog";
 import { brl, norm, suggestPattern } from "../lib/finance";
 import { CategoryRule, supabase, Transaction } from "../lib/supabase";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../theme";
 import { Button, Card, Chip, Input } from "../ui";
 
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export function CategoryEditor({ tx, transactions, categories, householdId, onClose, onChanged, onCreateBill }: Props) {
+  const insets = useSafeAreaInsets();
   const [category, setCategory] = useState("");
   const [pattern, setPattern] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,7 +64,7 @@ export function CategoryEditor({ tx, transactions, categories, householdId, onCl
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
-        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "92%", padding: 16 }}>
+        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "92%", padding: 16, paddingBottom: 16 + insets.bottom }}>
           <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={{ color: colors.text, fontSize: 20, fontWeight: "700" }}>Alterar categoria</Text>
             <Text style={{ color: colors.muted, marginTop: 4 }} numberOfLines={2}>
