@@ -31,6 +31,8 @@ interface PluggyTransaction {
   category?: string;
   categoryTranslated?: string;
   status?: string;
+  currencyCode?: string | null;
+  amountInAccountCurrency?: number | null;
 }
 interface Page<T> {
   results: T[];
@@ -130,6 +132,8 @@ export async function syncItem(
         date: t.date,
         category: t.categoryTranslated ?? t.category ?? null,
         status: t.status ?? null,
+        currency_code: t.currencyCode ?? null,
+        amount_in_account_currency: t.amountInAccountCurrency ?? null,
       }));
       if (rows.length) {
         const { error } = await admin.from("transactions").upsert(rows, { onConflict: "pluggy_id" });

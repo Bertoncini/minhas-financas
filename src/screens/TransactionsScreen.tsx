@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { MonthBar, ScopeBar } from "../components/filters";
-import { brl, isExpense, Scope } from "../lib/finance";
+import { brl, isExpense, money, Scope } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors } from "../theme";
 import { Chip, Input } from "../ui";
@@ -96,9 +96,18 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
                 </Text>
                 {t.category && <Text style={{ color: t.category !== t.category_original ? colors.primary : colors.muted, fontSize: 12 }}>{t.category} ?</Text>}
               </View>
-              <Text style={{ color: expense ? colors.red : colors.green, fontWeight: "700" }}>
-                {expense ? "-" : "+"}{brl(Math.abs(t.amount))}
-              </Text>
+              <View style={{ alignItems: "flex-end" }}>
+                <Text style={{ color: expense ? colors.red : colors.green, fontWeight: "700" }}>
+                  {expense ? "-" : "+"}
+                  {t.unconverted ? money(Math.abs(t.amount), t.original_currency!) : brl(Math.abs(t.amount))}
+                </Text>
+                {t.original_currency && !t.unconverted && (
+                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+                    {money(Math.abs(t.original_amount!), t.original_currency)}
+                  </Text>
+                )}
+                {t.unconverted && <Text style={{ color: colors.yellow, fontSize: 11, marginTop: 2 }}>sem valor em reais</Text>}
+              </View>
             </Pressable>
           );
         }}

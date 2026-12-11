@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from "react-native";
 import { Alert } from "../lib/dialog";
-import { brl, norm, suggestPattern } from "../lib/finance";
+import { brl, money, norm, suggestPattern } from "../lib/finance";
 import { CategoryRule, supabase, Transaction } from "../lib/supabase";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../theme";
@@ -68,7 +68,8 @@ export function CategoryEditor({ tx, transactions, categories, householdId, onCl
           <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={{ color: colors.text, fontSize: 20, fontWeight: "700" }}>Alterar categoria</Text>
             <Text style={{ color: colors.muted, marginTop: 4 }} numberOfLines={2}>
-              {tx.description} · {brl(Math.abs(tx.amount))}
+              {tx.description} · {tx.unconverted ? money(Math.abs(tx.amount), tx.original_currency!) : brl(Math.abs(tx.amount))}
+              {tx.original_currency && !tx.unconverted ? ` (${money(Math.abs(tx.original_amount!), tx.original_currency)})` : ""}
             </Text>
             <Text style={{ color: colors.muted, marginTop: 2, fontSize: 12 }}>
               Original: {tx.category_original ?? "sem categoria"}

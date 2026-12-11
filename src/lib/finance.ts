@@ -17,9 +17,22 @@ export function matchRule(description: string | null, rules: CategoryRule[]): Ca
   return best;
 }
 
+/**
+ * Compras em outra moeda: usa o valor em reais (amount_in_account_currency) em todos os cálculos
+ * e guarda o original para exibir. Sem valor convertido, mantém o original e marca como não convertido.
+ */
+export function normalizeCurrency(t: Transaction): Transaction {
+  const code = (t.currency_code ?? "BRL").toUpperCase();
+  if (code === "BRL") return t;
+  const conv = t.amount_in_account_currency;
+  if (conv == null) return { ...t, original_amount: t.amount, original_currency: code, unconverted: true };
+  const sign = t.amount < 0 ? -1 : 1;
+  return { ...t, amount: sign * Math.abs(conv), original_amount: t.amount, original_currency: code };
+}
+
 /** Prioridade: alteração da transação, regra, categoria do Pluggy. */
 export function applyCategories(txs: Transaction[], rules: CategoryRule[]): Transaction[] {
-  return txs.map((t) => ({
+  return txs.map(normalizeCurrency).map((t) => ({
     ...t,
     category_original: t.category,
     category: t.category_override ?? matchRule(t.description, rules)?.category ?? t.category,
@@ -71,6 +84,19 @@ export const shortMonth = (key: string) => MONTHS[Number(key.split("-")[1]) - 1]
 
 export const brl = (n: number) =>
   isHidden() ? `R$ ${MASK}` : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** Formata em qualquer moeda (ex.: US$ 41,76), respeitando o modo de valores escondidos. */
+export function money(n: number, currency: string): string {
+  let symbol = currency;
+  try {
+    const parts = new Intl.NumberFormat("pt-BR", { style: "currency", currency }).formatToParts(0);
+    symbol = parts.find((p) => p.type === "currency")?.value ?? currency;
+    if (isHidden()) return `${symbol} ${MASK}`;
+    return n.toLocaleString("pt-BR", { style: "currency", currency });
+  } catch {
+    return isHidden() ? `${symbol} ${MASK}` : `${currency} ${n.toFixed(2).replace(".", ",")}`;
+  }
+}
+
 export const brlShort = (n: number) =>
   Math.abs(n) >= 1000 ? `R$ ${(n / 1000).toFixed(1).replace(".", ",")} mil` : brl(n);
 

@@ -45,6 +45,15 @@ export interface Transaction {
   category_original?: string | null;
   /** Alteração manual desta transação. */
   category_override?: string | null;
+  /** Moeda da compra (ex.: USD). Vazio ou BRL = reais. */
+  currency_code?: string | null;
+  /** Valor convertido para a moeda da conta, quando o banco informa. */
+  amount_in_account_currency?: number | null;
+  /** Preenchidos pelo app quando a compra foi em outra moeda. */
+  original_amount?: number;
+  original_currency?: string;
+  /** true quando a compra é em outra moeda e o banco não enviou o valor em reais. */
+  unconverted?: boolean;
 }
 
 export interface CategoryRule {
@@ -67,7 +76,7 @@ export async function fetchAllTransactions(): Promise<Transaction[]> {
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
       .from("transactions")
-      .select("id, owner_id, account_id, description, amount, type, date, category, category_override")
+      .select("id, owner_id, account_id, description, amount, type, date, category, category_override, currency_code, amount_in_account_currency")
       .order("date", { ascending: false })
       .order("id")
       .range(from, from + PAGE_SIZE - 1);
