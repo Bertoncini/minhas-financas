@@ -57,7 +57,13 @@ jobs:
       - name: Restaurar chave de assinatura
         env:
           KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          # Remove espaços e quebras de linha que o campo de secret pode ter acrescentado.
+          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks" \
+            || { echo "RELEASE_KEYSTORE_BASE64 está incompleto ou inválido. Recadastre com o conteúdo inteiro de .signing/keystore.b64.txt"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PASS" > /dev/null 2>&1 \
+            || { echo "Não foi possível abrir o keystore: confira RELEASE_STORE_PASSWORD"; exit 1; }
 
       - name: Compilar APK assinado
         working-directory: android
