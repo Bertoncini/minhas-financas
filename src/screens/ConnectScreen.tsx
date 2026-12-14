@@ -34,10 +34,14 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
     setToken(data.accessToken);
   }
 
-  async function sync(itemId?: string) {
+  /** days ausente = desde 1º de janeiro. */
+  async function sync(itemId?: string, days?: number) {
     setBusy(true);
-    setSyncingItem(itemId ?? "ALL");
-    const { error } = await supabase.functions.invoke("pluggy-sync", { body: itemId ? { itemId } : {} });
+    setSyncingItem(`${itemId ?? "ALL"}:${days ?? "ano"}`);
+    const body: { itemId?: string; days?: number } = {};
+    if (itemId) body.itemId = itemId;
+    if (days) body.days = days;
+    const { error } = await supabase.functions.invoke("pluggy-sync", { body });
     setBusy(false);
     setSyncingItem(null);
     if (error) {
@@ -87,7 +91,18 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
       </Card>
 
       <Button title="Conectar banco" onPress={openConnect} disabled={busy} />
-      <Button title={syncingItem === "ALL" ? "Sincronizando..." : "Sincronizar tudo"} onPress={() => sync()} disabled={busy} secondary />
+      <Button
+        title={syncingItem === "ALL:7" ? "Atualizando..." : "Atualizar últimos 7 dias"}
+        onPress={() => sync(undefined, 7)}
+        disabled={busy}
+        secondary
+      />
+      <Button
+        title={syncingItem === "ALL:ano" ? "Sincronizando..." : "Sincronizar tudo (desde 1º de janeiro)"}
+        onPress={() => sync()}
+        disabled={busy}
+        secondary
+      />
       <Button title="Regras de categoria" onPress={onOpenRules} secondary />
 
       {items.map((i) => {
@@ -118,12 +133,23 @@ export function ConnectScreen({ userId, memberNames, inviteCode, items, itemLabe
               </>
             ) : mine ? (
               <>
-              <View style={{ marginTop: 8 }}>
-                <Button
-                  title={syncingItem === i.item_id ? "Atualizando..." : "Atualizar este banco"}
-                  onPress={() => sync(i.item_id)}
-                  disabled={busy}
-                />
+              <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10 }}>Atualizar este banco</Text>
+              <View style={{ flexDirection: "row" }}>
+                <View style={{ flex: 1, marginRight: 6 }}>
+                  <Button
+                    title={syncingItem === `${i.item_id}:7` ? "Atualizando..." : "Últimos 7 dias"}
+                    onPress={() => sync(i.item_id, 7)}
+                    disabled={busy}
+                  />
+                </View>
+                <View style={{ flex: 1, marginLeft: 6 }}>
+                  <Button
+                    title={syncingItem === `${i.item_id}:ano` ? "Atualizando..." : "Desde janeiro"}
+                    onPress={() => sync(i.item_id)}
+                    disabled={busy}
+                    secondary
+                  />
+                </View>
               </View>
               <View style={{ flexDirection: "row" }}>
                 <View style={{ flex: 1, marginRight: 6 }}>

@@ -9,7 +9,8 @@ import {
 } from "../_shared/pluggy.ts";
 import { fetchItem, syncItem } from "../_shared/sync.ts";
 
-// Body: { itemId?: string }. Sem itemId, sincroniza todos os itens do usuário.
+// Body: { itemId?: string, days?: number }. Sem itemId, sincroniza todos os itens do usuário.
+// Sem days, busca desde 1º de janeiro; com days (1 a 366), só os últimos dias.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
@@ -24,6 +25,12 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!member) throw new HttpError(403, "user has no household");
     const householdId: string = member.household_id;
+
+    let days: number | undefined;
+    if (body.days !== undefined) {
+      if (!Number.isInteger(body.days) || body.days < 1 || body.days > 366) throw new HttpError(400, "days must be an integer from 1 to 366");
+      days = body.days;
+    }
 
     const apiKey = await pluggyApiKey();
 
@@ -40,7 +47,7 @@ Deno.serve(async (req) => {
       const item = await fetchItem(apiKey, itemId);
       // O item precisa ter sido criado com o connect token deste usuário.
       if (item.clientUserId !== user.id) throw new HttpError(403, "item does not belong to user");
-      txCount += await syncItem(admin, apiKey, user.id, householdId, item);
+      txCount += await syncItem(admin, apiKey, user.id, householdId, item, days);
     }
 
     return json({ ok: true, items: itemIds.length, transactions: txCount });

@@ -48,7 +48,8 @@ export async function fetchItem(apiKey: string, itemId: string): Promise<PluggyI
 }
 
 /**
- * Grava item, contas e transações desde 1º de janeiro do ano atual. Idempotente (upsert).
+ * Grava item, contas e transações. Idempotente (upsert).
+ * Período: os últimos `days` dias, ou desde 1º de janeiro do ano atual quando `days` não é informado.
  * O chamador garante que `userId` é o dono do item. Retorna o número de transações gravadas.
  */
 export async function syncItem(
@@ -57,6 +58,7 @@ export async function syncItem(
   userId: string,
   householdId: string,
   item: PluggyItem,
+  days?: number,
 ): Promise<number> {
   const itemId = item.id;
 
@@ -85,9 +87,11 @@ export async function syncItem(
     apiKey,
     `/accounts?itemId=${encodeURIComponent(itemId)}`,
   );
-  // Busca desde 1º de janeiro do ano atual. O Pluggy guarda até cerca de 12 meses, então
-  // o que existir antes dessa data só vem quando o ano virar e o app já tiver gravado.
-  const from = `${new Date().getUTCFullYear()}-01-01`;
+  // Padrão: desde 1º de janeiro do ano atual (o Pluggy guarda até cerca de 12 meses).
+  // Com `days`, só os últimos dias: mais rápido para o dia a dia.
+  const from = days
+    ? new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10)
+    : `${new Date().getUTCFullYear()}-01-01`;
   let txCount = 0;
 
   for (const acc of accounts.results) {
