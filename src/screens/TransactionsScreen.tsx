@@ -94,7 +94,7 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
                 <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
                   {t.date.slice(0, 10).split("-").reverse().join("/")} · {nameById.get(t.owner_id)} · {accById.get(t.account_id)?.name}
                 </Text>
-                {t.category && <Text style={{ color: t.category !== t.category_original ? colors.primary : colors.muted, fontSize: 12 }}>{t.category} ?</Text>}
+                {t.category && <Text style={{ color: t.category_edited ? colors.primary : colors.muted, fontSize: 12 }}>{t.category}</Text>}
               </View>
               <View style={{ alignItems: "flex-end" }}>
                 <Text style={{ color: expense ? colors.red : colors.green, fontWeight: "700" }}>

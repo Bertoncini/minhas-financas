@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Modal, ScrollView, Text, View } from "react-native";
 import { Alert } from "../lib/dialog";
-import { norm } from "../lib/finance";
+import { translateCategory } from "../lib/categoryNames";
+import { ruleMatches } from "../lib/finance";
 import { CategoryRule, supabase, Transaction } from "../lib/supabase";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../theme";
@@ -24,10 +25,7 @@ export function CategoryRulesScreen({ visible, rules, transactions, onClose, onC
 
   const counts = useMemo(() => {
     const r: Record<string, number> = {};
-    for (const rule of rules) {
-      const p = norm(rule.pattern);
-      r[rule.id] = transactions.filter((t) => t.description && norm(t.description).startsWith(p)).length;
-    }
+    for (const rule of rules) r[rule.id] = transactions.filter((t) => ruleMatches(rule, t)).length;
     return r;
   }, [rules, transactions]);
 
@@ -45,7 +43,7 @@ export function CategoryRulesScreen({ visible, rules, transactions, onClose, onC
       .eq("id", id);
     setBusy(false);
     if (error) {
-      if (error.code === "23505") return Alert.alert("Regra já existe", "Outra regra já usa esse trecho.");
+      if (error.code === "23505") return Alert.alert("Regra já existe", "Outra regra do mesmo tipo já usa esse valor.");
       return Alert.alert("Erro", error.message);
     }
     setEditing(null);
@@ -53,7 +51,8 @@ export function CategoryRulesScreen({ visible, rules, transactions, onClose, onC
   }
 
   function remove(r: CategoryRule) {
-    Alert.alert("Remover regra", `As transações que começam com "${r.pattern}" voltam à categoria anterior.`, [
+    const what = r.match_field === "CATEGORY" ? `da categoria "${translateCategory(r.pattern)}"` : `que começam com "${r.pattern}"`;
+    Alert.alert("Remover regra", `As transações ${what} voltam à categoria anterior.`, [
       { text: "Cancelar", style: "cancel" },
       {
         text: "Remover",
@@ -73,7 +72,7 @@ export function CategoryRulesScreen({ visible, rules, transactions, onClose, onC
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + insets.bottom }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: colors.text, fontSize: 26, fontWeight: "700", marginBottom: 4 }}>Regras de categoria</Text>
           <Text style={{ color: colors.muted, marginBottom: 12 }}>
-            Descrições que começam com o trecho recebem a categoria da regra. Crie regras tocando numa transação.
+            Regras por descrição valem antes das regras por categoria do banco. Crie regras tocando numa transação.
           </Text>
 
           {rules.length === 0 && <Text style={{ color: colors.muted }}>Nenhuma regra criada.</Text>}
@@ -82,15 +81,23 @@ export function CategoryRulesScreen({ visible, rules, transactions, onClose, onC
             <Card key={r.id} style={{ marginBottom: 10 }}>
               {editing === r.id ? (
                 <>
-                  <Input value={pattern} onChangeText={setPattern} placeholder="Trecho" autoCapitalize="characters" />
+                  {r.match_field === "CATEGORY" ? (
+                    <Text style={{ color: colors.muted, marginBottom: 4 }}>Categoria do banco: {translateCategory(r.pattern)}</Text>
+                  ) : (
+                    <Input value={pattern} onChangeText={setPattern} placeholder="Trecho" autoCapitalize="characters" />
+                  )}
                   <Input value={category} onChangeText={setCategory} placeholder="Categoria" autoCapitalize="sentences" />
                   <Button title="Salvar" onPress={() => save(r.id)} disabled={busy || !pattern.trim() || !category.trim()} />
                   <Button title="Cancelar" onPress={() => setEditing(null)} secondary />
                 </>
               ) : (
                 <>
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>Começa com</Text>
-                  <Text style={{ color: colors.text, fontWeight: "700" }}>{r.pattern}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>
+                    {r.match_field === "CATEGORY" ? "Categoria do banco" : "Descrição começa com"}
+                  </Text>
+                  <Text style={{ color: colors.text, fontWeight: "700" }}>
+                    {r.match_field === "CATEGORY" ? translateCategory(r.pattern) : r.pattern}
+                  </Text>
                   <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>Categoria</Text>
                   <Text style={{ color: colors.primary, fontWeight: "700" }}>{r.category}</Text>
                   <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>

@@ -45,6 +45,8 @@ export interface Transaction {
   category_original?: string | null;
   /** Alteração manual desta transação. */
   category_override?: string | null;
+  /** true quando a categoria veio de alteração manual ou de regra (não da tradução). */
+  category_edited?: boolean;
   /** Moeda da compra (ex.: USD). Vazio ou BRL = reais. */
   currency_code?: string | null;
   /** Valor convertido para a moeda da conta, quando o banco informa. */
@@ -59,6 +61,8 @@ export interface Transaction {
 export interface CategoryRule {
   id: string;
   household_id: string;
+  /** DESCRIPTION: descrição começa com o trecho. CATEGORY: categoria do banco é igual ao valor. */
+  match_field: "DESCRIPTION" | "CATEGORY";
   pattern: string;
   category: string;
 }

@@ -85,7 +85,7 @@ function Main() {
       supabase.from("household_members").select("user_id, display_name"),
       supabase.from("accounts").select("id, owner_id, pluggy_item_id, name, type, subtype, balance, credit_limit, available_credit, due_date, close_date"),
       fetchAllTransactions().then((data) => ({ data })).catch(() => ({ data: null })),
-      supabase.from("category_rules").select("id, household_id, pattern, category").order("created_at"),
+      supabase.from("category_rules").select("id, household_id, match_field, pattern, category").order("created_at"),
       supabase.from("bills").select("id, household_id, name, pattern, expected_amount, due_day, frequency, due_month, active, created_at").order("name"),
       supabase.from("bill_payments").select("id, bill_id, period, amount"),
       supabase.from("pluggy_items").select("id, item_id, owner_id, connector_name, display_name, status, last_synced_at").order("created_at"),

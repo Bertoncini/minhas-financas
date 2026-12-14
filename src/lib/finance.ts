@@ -1,3 +1,4 @@
+import { translateCategory } from "./categoryNames";
 import { isHidden, MASK } from "./privacyState";
 import { Account, CategoryRule, Transaction } from "./supabase";
 
@@ -5,16 +6,27 @@ import { Account, CategoryRule, Transaction } from "./supabase";
 export const norm = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
 
-/** Regra mais específica (maior trecho) que casa com o início da descrição. */
+/** Regra por descrição mais específica (maior trecho) que casa com o início da descrição. */
 export function matchRule(description: string | null, rules: CategoryRule[]): CategoryRule | undefined {
   if (!description) return undefined;
   const d = norm(description);
   let best: CategoryRule | undefined;
   for (const r of rules) {
+    if (r.match_field === "CATEGORY") continue;
     const p = norm(r.pattern);
     if (p && d.startsWith(p) && (!best || p.length > norm(best.pattern).length)) best = r;
   }
   return best;
+}
+
+/** A regra vale para esta transação? (categoria do banco = category_original, ou category antes de aplicar) */
+export function ruleMatches(r: CategoryRule, t: Transaction): boolean {
+  if (r.match_field === "CATEGORY") {
+    const bank = t.category_original !== undefined ? t.category_original : t.category;
+    return !!bank && norm(bank) === norm(r.pattern);
+  }
+  const p = norm(r.pattern);
+  return !!p && !!t.description && norm(t.description).startsWith(p);
 }
 
 /**
@@ -30,13 +42,21 @@ export function normalizeCurrency(t: Transaction): Transaction {
   return { ...t, amount: sign * Math.abs(conv), original_amount: t.amount, original_currency: code };
 }
 
-/** Prioridade: alteração da transação, regra, categoria do Pluggy. */
+/**
+ * Prioridade: alteração da transação, regra por descrição, regra por categoria do banco,
+ * categoria do banco traduzida. category_original guarda a categoria do banco como veio (inglês).
+ */
 export function applyCategories(txs: Transaction[], rules: CategoryRule[]): Transaction[] {
-  return txs.map(normalizeCurrency).map((t) => ({
-    ...t,
-    category_original: t.category,
-    category: t.category_override ?? matchRule(t.description, rules)?.category ?? t.category,
-  }));
+  const byBankCategory = new Map(
+    rules.filter((r) => r.match_field === "CATEGORY").map((r) => [norm(r.pattern), r.category]),
+  );
+  return txs.map(normalizeCurrency).map((t) => {
+    const custom =
+      t.category_override ??
+      matchRule(t.description, rules)?.category ??
+      (t.category ? byBankCategory.get(norm(t.category)) : undefined);
+    return { ...t, category_original: t.category, category_edited: custom != null, category: custom ?? translateCategory(t.category) };
+  });
 }
 
 /** Sugestão de trecho: descrição sem parcela ou números no final. */
@@ -46,7 +66,8 @@ export function suggestPattern(description: string | null): string {
 
 export type Scope = "ALL" | string; // "ALL" ou id do usuário
 
-const NON_SPENDING = /credit card payment|pagamento de cart|pagamento da fatura|transfer.*same|transfer[êe]ncia entre/i;
+// Não são gasto nem receita: pagamento da fatura (já contada no cartão) e transferência entre contas próprias.
+const NON_SPENDING = /credit card payment|same person transfer|pagamento de cart|pagamento da fatura|transfer[êe]ncia entre/i;
 
 /**
  * Cartão: compra vem com valor positivo. Conta: saída vem como DEBIT.

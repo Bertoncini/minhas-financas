@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Alert } from "../lib/dialog";
+import { translateCategory } from "../lib/categoryNames";
 import { brl, money, norm, suggestPattern } from "../lib/finance";
 import { supabase, Transaction } from "../lib/supabase";
 import { colors } from "../theme";
@@ -15,7 +16,7 @@ export const DEFAULT_CATEGORIES = [
 /** Quantas sugestões mostrar de uma vez. O resto aparece ao digitar. */
 const MAX_SUGGESTIONS = 8;
 
-type Mode = "ONE" | "SIMILAR";
+type Mode = "ONE" | "SIMILAR" | "BANK_CATEGORY";
 
 interface Props {
   tx: Transaction | null;
@@ -72,6 +73,13 @@ function CategoryForm({ tx, transactions, categories, householdId, onClose, onCh
     return transactions.filter((t) => t.description && norm(t.description).startsWith(p)).length;
   }, [pattern, transactions]);
 
+  const bankCategory = tx.category_original ?? null;
+  const bankCategoryPt = translateCategory(bankCategory);
+  const bankMatches = useMemo(
+    () => (bankCategory ? transactions.filter((t) => t.category_original && norm(t.category_original) === norm(bankCategory)).length : 0),
+    [bankCategory, transactions],
+  );
+
   const cat = category.trim();
   const changed = cat.length > 0 && cat !== (tx.category ?? "");
 
@@ -87,17 +95,25 @@ function CategoryForm({ tx, transactions, categories, householdId, onClose, onCh
     onClose();
   }
 
-  const save = () =>
-    mode === "ONE"
-      ? run(() => supabase.rpc("set_transaction_category", { p_tx: tx.id, p_category: cat }))
-      : run(() => supabase.from("category_rules").insert({ household_id: householdId, pattern: pattern.trim(), category: cat }));
+  const save = () => {
+    if (mode === "ONE") return run(() => supabase.rpc("set_transaction_category", { p_tx: tx.id, p_category: cat }));
+    if (mode === "SIMILAR") {
+      return run(() =>
+        supabase.from("category_rules").insert({ household_id: householdId, match_field: "DESCRIPTION", pattern: pattern.trim(), category: cat }),
+      );
+    }
+    return run(() =>
+      supabase.from("category_rules").insert({ household_id: householdId, match_field: "CATEGORY", pattern: bankCategory, category: cat }),
+    );
+  };
   const resetThis = () => run(() => supabase.rpc("set_transaction_category", { p_tx: tx.id, p_category: "" }));
   const pick = (c: string) => {
     setCategory(c);
     setQuery("");
   };
 
-  const saveDisabled = busy || !cat || (mode === "ONE" ? !changed : !pattern.trim());
+  const saveDisabled =
+    busy || !cat || (mode === "ONE" ? !changed : mode === "SIMILAR" ? !pattern.trim() : !bankCategory);
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -110,7 +126,8 @@ function CategoryForm({ tx, transactions, categories, householdId, onClose, onCh
             <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
               {tx.unconverted ? money(Math.abs(tx.amount), tx.original_currency!) : brl(Math.abs(tx.amount))}
               {tx.original_currency && !tx.unconverted ? ` (${money(Math.abs(tx.original_amount!), tx.original_currency)})` : ""}
-              {" · do banco: "}{tx.category_original ?? "sem categoria"}
+              {" · do banco: "}{bankCategoryPt ?? "sem categoria"}
+              {bankCategory && bankCategoryPt !== bankCategory ? ` (${bankCategory})` : ""}
             </Text>
 
             {/* Categoria escolhida */}
@@ -146,9 +163,14 @@ function CategoryForm({ tx, transactions, categories, householdId, onClose, onCh
 
             {/* Onde aplicar */}
             <Text style={{ color: colors.muted, marginTop: 16, marginBottom: 6 }}>Aplicar em</Text>
-            <View style={{ flexDirection: "row" }}>
-              <Chip label="Só esta" active={mode === "ONE"} onPress={() => setMode("ONE")} />
-              <Chip label="Todas parecidas" active={mode === "SIMILAR"} onPress={() => setMode("SIMILAR")} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+              <View style={{ marginBottom: 8 }}><Chip label="Só esta" active={mode === "ONE"} onPress={() => setMode("ONE")} /></View>
+              <View style={{ marginBottom: 8 }}><Chip label="Mesma descrição" active={mode === "SIMILAR"} onPress={() => setMode("SIMILAR")} /></View>
+              {bankCategory && (
+                <View style={{ marginBottom: 8 }}>
+                  <Chip label="Categoria do banco" active={mode === "BANK_CATEGORY"} onPress={() => setMode("BANK_CATEGORY")} />
+                </View>
+              )}
             </View>
             {mode === "SIMILAR" && (
               <View style={{ marginTop: 6 }}>
@@ -157,6 +179,12 @@ function CategoryForm({ tx, transactions, categories, householdId, onClose, onCh
                   {matches} {matches === 1 ? "transação" : "transações"} hoje, e as futuras com o mesmo início.
                 </Text>
               </View>
+            )}
+            {mode === "BANK_CATEGORY" && bankCategory && (
+              <Text style={{ color: colors.muted, fontSize: 12 }}>
+                Toda transação que o banco classificar como &quot;{bankCategoryPt}&quot; passa a aparecer como &quot;{cat || "..."}&quot;:
+                {" "}{bankMatches} hoje, e as futuras. Alterações feitas em uma transação ou por descrição continuam valendo.
+              </Text>
             )}
 
             <View style={{ marginTop: 12 }}>
