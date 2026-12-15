@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { MonthBar, ScopeBar } from "../components/filters";
 import { billLabel, CardMonthMode } from "../lib/billing";
-import { brl, isExpense, money, norm, Scope, txMonth } from "../lib/finance";
+import { brl, isExpense, isIncome, money, norm, Scope, txMonth } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors } from "../theme";
 import { Chip, Input } from "../ui";
@@ -99,7 +99,11 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
         ListEmptyComponent={<Text style={{ color: colors.muted, paddingVertical: 16 }}>Nenhuma transação neste período.</Text>}
         renderItem={({ item: t }) => {
-          const expense = isExpense(t, accById.get(t.account_id));
+          const acc = accById.get(t.account_id);
+          const expense = isExpense(t, acc);
+          const income = isIncome(t, acc);
+          // Sinal pelo sentido do dinheiro; cinza quando não conta como gasto nem entrada (ex.: transferência própria).
+          const outflow = acc?.type === "CREDIT" ? t.amount > 0 : t.type === "DEBIT";
           return (
             <Pressable onPress={() => onEdit(t)} style={{ flexDirection: "row", paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border }}>
               <View style={{ flex: 1, paddingRight: 8 }}>
@@ -117,8 +121,8 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
                 )}
               </View>
               <View style={{ alignItems: "flex-end" }}>
-                <Text style={{ color: expense ? colors.red : colors.green, fontWeight: "700" }}>
-                  {expense ? "-" : "+"}
+                <Text style={{ color: expense ? colors.red : income ? colors.green : colors.muted, fontWeight: "700" }}>
+                  {outflow ? "-" : "+"}
                   {t.unconverted ? money(Math.abs(t.amount), t.original_currency!) : brl(Math.abs(t.amount))}
                 </Text>
                 {t.original_currency && !t.unconverted && (

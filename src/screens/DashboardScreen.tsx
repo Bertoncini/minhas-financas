@@ -4,7 +4,7 @@ import { BillAlerts } from "../components/BillAlerts";
 import { BillInstance } from "../lib/bills";
 import { HBars, SpendingCalendar, StackedBar, VBars } from "../components/charts";
 import { MonthBar, ScopeBar } from "../components/filters";
-import { brl, dayKey, isExpense, isIncome, monthKeyOf, monthLabel, Scope, shiftMonth, shortMonth, txMonth } from "../lib/finance";
+import { brl, dayKey, isExpense, isIncome, isSalary, monthKeyOf, monthLabel, Scope, shiftMonth, shortMonth, txMonth } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors, palette } from "../theme";
 import { EyeToggle } from "../components/EyeToggle";
@@ -45,6 +45,8 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
     const byMonth: Record<string, number> = {};
     let spent = 0;
     let income = 0;
+    let salary = 0;
+    let salaryCount = 0;
     for (const t of scopedTx) {
       const acc = accById.get(t.account_id);
       const m = txMonth(t);
@@ -60,9 +62,13 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
         }
       } else if (m === month && isIncome(t, acc)) {
         income += Math.abs(t.amount);
+        if (isSalary(t)) {
+          salary += Math.abs(t.amount);
+          salaryCount++;
+        }
       }
     }
-    return { byDay, byCategory, byMonth, spent, income };
+    return { byDay, byCategory, byMonth, spent, income, salary, salaryCount };
   }, [scopedTx, accById, month]);
 
   const prevSpent = stats.byMonth[shiftMonth(month, -1)] ?? 0;
@@ -129,10 +135,33 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
           <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>{cardAccounts.length === 1 ? "1 cartão" : `${cardAccounts.length} cartões`}</Text>
         </Card>
         <Card style={{ flex: 1, marginLeft: 6 }}>
-          <Text style={{ color: colors.muted }}>Entradas no mês</Text>
-          <Text style={{ color: colors.green, fontSize: 20, fontWeight: "700", marginTop: 6 }}>{brl(stats.income)}</Text>
+          <Text style={{ color: colors.muted }}>Salário</Text>
+          <Text style={{ color: colors.green, fontSize: 20, fontWeight: "700", marginTop: 6 }}>{brl(stats.salary)}</Text>
+          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>
+            {stats.salaryCount === 1 ? "1 entrada" : `${stats.salaryCount} entradas`}
+          </Text>
         </Card>
       </View>
+
+      <Card style={{ marginTop: 12 }}>
+        <Text style={{ color: colors.muted }}>Entradas no mês</Text>
+        <Text style={{ color: colors.green, fontSize: 20, fontWeight: "700", marginTop: 6 }}>{brl(stats.income)}</Text>
+        <View style={{ flexDirection: "row", marginTop: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>Salário</Text>
+            <Text style={{ color: colors.text, fontWeight: "600" }}>{brl(stats.salary)}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>Outras entradas</Text>
+            <Text style={{ color: colors.text, fontWeight: "600" }}>{brl(stats.income - stats.salary)}</Text>
+          </View>
+        </View>
+        {stats.salaryCount === 0 && stats.income > 0 && (
+          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>
+            Para separar o salário, toque na entrada em Transações e escolha a categoria Salário.
+          </Text>
+        )}
+      </Card>
 
       <MonthBar month={month} onChange={(m) => { onMonth(m); setSelectedDay(null); }} />
 

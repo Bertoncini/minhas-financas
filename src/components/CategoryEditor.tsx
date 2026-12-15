@@ -9,7 +9,7 @@ import { colors } from "../theme";
 import { Button, Chip, Input } from "../ui";
 
 export const DEFAULT_CATEGORIES = [
-  "Despesa fixa", "Assinaturas", "Mercado", "Restaurantes", "Transporte",
+  "Salário", "Despesa fixa", "Assinaturas", "Mercado", "Restaurantes", "Transporte",
   "Saúde", "Lazer", "Educação", "Compras", "Outros",
 ];
 
@@ -95,16 +95,18 @@ function CategoryForm({ tx, transactions, categories, householdId, onClose, onCh
     onClose();
   }
 
+  // Ao criar uma regra a partir desta transação, remove a alteração manual dela; senão a
+  // alteração continuaria valendo (tem prioridade sobre regras) e a regra não mudaria esta transação.
+  const insertRule = async (row: { match_field: "DESCRIPTION" | "CATEGORY"; pattern: string | null }) => {
+    const res = await supabase.from("category_rules").insert({ household_id: householdId, category: cat, ...row });
+    if (res.error || !tx.category_override) return res;
+    return await supabase.rpc("set_transaction_category", { p_tx: tx.id, p_category: "" });
+  };
+
   const save = () => {
     if (mode === "ONE") return run(() => supabase.rpc("set_transaction_category", { p_tx: tx.id, p_category: cat }));
-    if (mode === "SIMILAR") {
-      return run(() =>
-        supabase.from("category_rules").insert({ household_id: householdId, match_field: "DESCRIPTION", pattern: pattern.trim(), category: cat }),
-      );
-    }
-    return run(() =>
-      supabase.from("category_rules").insert({ household_id: householdId, match_field: "CATEGORY", pattern: bankCategory, category: cat }),
-    );
+    if (mode === "SIMILAR") return run(() => insertRule({ match_field: "DESCRIPTION", pattern: pattern.trim() }));
+    return run(() => insertRule({ match_field: "CATEGORY", pattern: bankCategory }));
   };
   const resetThis = () => run(() => supabase.rpc("set_transaction_category", { p_tx: tx.id, p_category: "" }));
   const pick = (c: string) => {

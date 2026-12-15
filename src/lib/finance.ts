@@ -69,21 +69,34 @@ export type Scope = "ALL" | string; // "ALL" ou id do usuário
 // Não são gasto nem receita: pagamento da fatura (já contada no cartão) e transferência entre contas próprias.
 const NON_SPENDING = /credit card payment|same person transfer|pagamento de cart|pagamento da fatura|transfer[êe]ncia entre/i;
 
+// Mesma ideia para categorias definidas no app (comparadas sem acento, em maiúsculas).
+// Ex.: "Transferência entre contas próprias", "Pagamento de fatura", "Cartão Crédito Pagamento".
+const NON_FLOW_CUSTOM = /(PAGAMENTO|PGTO).*(FATURA|CARTAO)|CARTAO.*PAGAMENTO|ENTRE CONTAS|CONTAS PROPRIAS/;
+
+/** Categoria Salário (definida no app ou "Salary" do banco, que é traduzida). */
+export const isSalary = (t: Transaction) => !!t.category && norm(t.category).startsWith("SALARIO");
+
 /**
- * Cartão: compra vem com valor positivo. Conta: saída vem como DEBIT.
- * Pagamento de fatura fica de fora para não contar duas vezes.
+ * Fora de gastos e entradas: pagamento de fatura (já contada no cartão) e transferência entre contas
+ * próprias. Vale a categoria original do banco e também a definida no app. Salário sempre conta.
  */
-export function isExpense(t: Transaction, acc?: Account): boolean {
+function outsideFlow(t: Transaction): boolean {
+  if (isSalary(t)) return false;
+  if (t.category_edited && t.category && NON_FLOW_CUSTOM.test(norm(t.category))) return true;
   const original = t.category_original ?? t.category;
-  if (original && NON_SPENDING.test(original)) return false;
+  return !!original && NON_SPENDING.test(original);
+}
+
+/** Cartão: compra vem com valor positivo. Conta: saída vem como DEBIT. */
+export function isExpense(t: Transaction, acc?: Account): boolean {
+  if (outsideFlow(t)) return false;
   if (acc?.type === "CREDIT") return t.amount > 0;
   return t.type === "DEBIT";
 }
 
 export function isIncome(t: Transaction, acc?: Account): boolean {
   if (acc?.type === "CREDIT") return false;
-  const original = t.category_original ?? t.category;
-  if (original && NON_SPENDING.test(original)) return false;
+  if (outsideFlow(t)) return false;
   return t.type === "CREDIT";
 }
 
