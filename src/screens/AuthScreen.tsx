@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { Alert } from "../lib/dialog";
-import { supabase } from "../lib/supabase";
+import { authRedirectUrl, supabase } from "../lib/supabase";
 import { Button, Input, Title } from "../ui";
 
 export function AuthScreen() {
@@ -14,7 +14,7 @@ export function AuthScreen() {
     const { data, error } =
       mode === "in"
         ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password });
+        : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: authRedirectUrl() } });
     setBusy(false);
     if (error) return Alert.alert("Erro", error.message);
     if (mode === "up" && !data.session) Alert.alert("Confirme seu e-mail", "Enviamos um link de confirmação.");

@@ -1,6 +1,7 @@
 import "react-native-url-polyfill/auto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
+import { Platform } from "react-native";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -12,9 +13,22 @@ export const supabase = createClient(url ?? "http://localhost", anonKey ?? "miss
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // Na web, o link de confirmação de e-mail volta com a sessão no endereço: entra direto.
+    detectSessionInUrl: Platform.OS === "web",
   },
 });
+
+/**
+ * Endereço para onde o link do e-mail de confirmação leva.
+ * Web: a própria PWA. Celular: o endereço público da PWA (EXPO_PUBLIC_SITE_URL), já que o link
+ * abre no navegador. Sem ele, o Supabase usa o "Site URL" configurado no painel.
+ */
+export function authRedirectUrl(): string | undefined {
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return window.location.origin + window.location.pathname;
+  }
+  return process.env.EXPO_PUBLIC_SITE_URL || undefined;
+}
 
 export interface Account {
   id: string;
