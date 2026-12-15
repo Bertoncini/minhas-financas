@@ -98,6 +98,7 @@ async function syncBills(
           minimum_payment: b.minimumPaymentAmount ?? null,
           updated_at: new Date().toISOString(),
         }));
+      console.log("bills", pluggyAccountId, "page", page, "of", totalPages, "results", res.results.length);
       if (rows.length) {
         const { error } = await admin.from("card_bills").upsert(rows, { onConflict: "pluggy_id" });
         if (error) throw error;

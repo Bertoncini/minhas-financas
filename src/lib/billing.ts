@@ -38,13 +38,47 @@ function mostCommon(values: number[]): number | undefined {
 }
 
 /**
+ * Diferença entre o mês informado pelo banco (bill_month) e o mês de vencimento, inferida sem as
+ * faturas do Pluggy. Para cada fatura já fechada do cartão, a última compra marca o fechamento;
+ * o vencimento é o próximo dia de vencimento do cartão depois dele. A fatura mais recente fica de
+ * fora porque pode estar aberta. Vale a diferença que mais aparece.
+ */
+export function inferOffsets(txs: Transaction[], accById: Map<string, Account>): Map<string, number> {
+  const lastDate = new Map<string, Map<string, string>>(); // conta -> bill_month -> última data
+  for (const t of txs) {
+    const acc = accById.get(t.account_id);
+    if (acc?.type !== "CREDIT" || !acc.due_date || !t.bill_month) continue;
+    const byMonth = lastDate.get(acc.id) ?? new Map<string, string>();
+    const d = t.date.slice(0, 10);
+    if (!byMonth.has(t.bill_month) || d > byMonth.get(t.bill_month)!) byMonth.set(t.bill_month, d);
+    lastDate.set(acc.id, byMonth);
+  }
+  const out = new Map<string, number>();
+  for (const [accId, byMonth] of lastDate) {
+    const dueDay = Number(accById.get(accId)!.due_date!.slice(8, 10));
+    const labels = [...byMonth.keys()].sort();
+    const offsets: number[] = [];
+    for (const label of labels.slice(0, -1)) {
+      const closing = byMonth.get(label)!;
+      const dueMonth = Number(closing.slice(8, 10)) < dueDay ? closing.slice(0, 7) : shiftMonth(closing.slice(0, 7), 1);
+      const offset = monthDiff(label, dueMonth);
+      if (offset >= 0 && offset <= 2) offsets.push(offset);
+    }
+    const best = mostCommon(offsets);
+    if (best !== undefined) out.set(accId, best);
+  }
+  return out;
+}
+
+/**
  * Define month_key de cada transação (o mês em que ela aparece no app).
  * Contas: mês da data. Cartões no modo BILL: mês do vencimento da fatura, ou seja, quando ela é paga.
  *
  * Mês do vencimento, em ordem de confiança:
  * 1. Fatura fechada: vencimento da fatura ligada pelo bill_id.
  * 2. Fatura aberta: mês informado pelo banco (bill_month) + a diferença que esse cartão
- *    costuma ter entre bill_month e o vencimento (aprendida com as faturas fechadas).
+ *    costuma ter entre bill_month e o vencimento (aprendida com as faturas do Pluggy ou,
+ *    sem elas, inferida pelo dia de vencimento e pela última compra das faturas fechadas).
  * 3. Sem dado de fatura: estimativa pelo fechamento da fatura mais recente do cartão.
  */
 export function assignMonths(
@@ -64,6 +98,10 @@ export function assignMonths(
     diffs.set(t.account_id, [...(diffs.get(t.account_id) ?? []), monthDiff(t.bill_month, due)]);
   }
   const offsetByAccount = new Map([...diffs].map(([acc, list]) => [acc, mostCommon(list)]));
+  // Sem faturas do Pluggy para o cartão: infere pela última compra de cada fatura fechada.
+  for (const [acc, offset] of inferOffsets(txs, accById)) {
+    if (!offsetByAccount.has(acc)) offsetByAccount.set(acc, offset);
+  }
 
   // Fechamento mais recente de cada cartão, para a estimativa.
   const latestBill = new Map<string, CardBill>();
