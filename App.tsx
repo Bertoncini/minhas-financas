@@ -13,7 +13,7 @@ import { Bill, BillPayment, buildAlerts } from "./src/lib/bills";
 import { itemLabel, labelAccounts, PluggyItemRow } from "./src/lib/labels";
 import { applyCategories, Scope, suggestPattern } from "./src/lib/finance";
 import { BillsScreen } from "./src/screens/BillsScreen";
-import { Account, CategoryRule, fetchAllTransactions, isConfigured, Member, supabase, Transaction } from "./src/lib/supabase";
+import { Account, CardBill, CategoryRule, fetchAllTransactions, isConfigured, Member, supabase, Transaction } from "./src/lib/supabase";
 import { CategoryRulesScreen } from "./src/screens/CategoryRulesScreen";
 import { AccountsScreen } from "./src/screens/AccountsScreen";
 import { AuthScreen } from "./src/screens/AuthScreen";
@@ -49,6 +49,7 @@ function Main() {
   const [items, setItems] = useState<PluggyItemRow[]>([]);
   const [rawTransactions, setTransactions] = useState<Transaction[]>([]);
   const [rules, setRules] = useState<CategoryRule[]>([]);
+  const [cardBills, setCardBills] = useState<CardBill[]>([]);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [bills, setBills] = useState<Bill[]>([]);
@@ -93,7 +94,7 @@ function Main() {
     const { data: hh } = await supabase.from("households").select("id, name, invite_code").maybeSingle();
     setHousehold(hh ?? null);
     if (!hh) return;
-    const [m, a, t, r, b, p, it] = await Promise.all([
+    const [m, a, t, r, b, p, it, cb] = await Promise.all([
       supabase.from("household_members").select("user_id, display_name"),
       supabase.from("accounts").select("id, owner_id, pluggy_item_id, name, type, subtype, balance, credit_limit, available_credit, due_date, close_date"),
       fetchAllTransactions().then((data) => ({ data })).catch(() => ({ data: null })),
@@ -101,7 +102,9 @@ function Main() {
       supabase.from("bills").select("id, household_id, name, pattern, expected_amount, due_day, frequency, due_month, active, created_at").order("name"),
       supabase.from("bill_payments").select("id, bill_id, period, amount"),
       supabase.from("pluggy_items").select("id, item_id, owner_id, connector_name, display_name, status, last_synced_at").order("created_at"),
+      supabase.from("card_bills").select("pluggy_id, account_id, due_date, closing_date"),
     ]);
+    setCardBills(cb.data ?? []);
     setItems(it.data ?? []);
     setRules(r.data ?? []);
     setBills(b.data ?? []);
@@ -117,8 +120,8 @@ function Main() {
   }, [session, load]);
 
   const transactions = useMemo(
-    () => assignMonths(applyCategories(rawTransactions, rules), rawAccounts, cardMode),
-    [rawTransactions, rules, rawAccounts, cardMode],
+    () => assignMonths(applyCategories(rawTransactions, rules), rawAccounts, cardMode, cardBills),
+    [rawTransactions, rules, rawAccounts, cardMode, cardBills],
   );
   const accounts = useMemo(() => labelAccounts(rawAccounts, items), [rawAccounts, items]);
   const itemLabels = useMemo(

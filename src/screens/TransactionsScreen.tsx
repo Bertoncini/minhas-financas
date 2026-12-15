@@ -105,7 +105,7 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
                 {t.category && <Text style={{ color: t.category_edited ? colors.primary : colors.muted, fontSize: 12 }}>{t.category}</Text>}
                 {(t.bill_month_effective || (t.total_installments ?? 0) > 1) && (
                   <Text style={{ color: colors.muted, fontSize: 12 }}>
-                    {t.bill_month_effective ? `Fatura ${t.bill_estimated ? "≈ " : ""}${billLabel(t.bill_month_effective)}` : ""}
+                    {t.bill_month_effective ? `Fatura vence em ${t.bill_estimated ? "≈ " : ""}${billLabel(t.bill_month_effective)}` : ""}
                     {t.bill_month_effective && (t.total_installments ?? 0) > 1 ? " · " : ""}
                     {(t.total_installments ?? 0) > 1 ? `Parcela ${t.installment_number ?? "?"}/${t.total_installments}` : ""}
                   </Text>

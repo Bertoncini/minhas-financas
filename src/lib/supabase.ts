@@ -68,6 +68,13 @@ export interface Transaction {
   bill_estimated?: boolean;
 }
 
+export interface CardBill {
+  pluggy_id: string;
+  account_id: string;
+  due_date: string; // YYYY-MM-DD
+  closing_date: string | null;
+}
+
 export interface CategoryRule {
   id: string;
   household_id: string;

@@ -43,6 +43,14 @@ interface PluggyTransaction {
 }
 interface Page<T> {
   results: T[];
+  totalPages?: number;
+}
+interface PluggyBill {
+  id: string;
+  dueDate: string;
+  billClosingDate?: string | null;
+  totalAmount?: number | null;
+  minimumPaymentAmount?: number | null;
 }
 interface CursorPage<T> {
   results: T[];
@@ -54,6 +62,51 @@ interface CursorPage<T> {
 function validMonth(v: string | null | undefined): string | null {
   const m = v ? String(v).slice(0, 7) : "";
   return /^\d{4}-\d{2}$/.test(m) ? m : null;
+}
+
+/**
+ * Grava as faturas do cartão (vencimento e fechamento). Uma falha aqui não interrompe a
+ * sincronização: as transações continuam sendo gravadas e o app usa a estimativa.
+ */
+async function syncBills(
+  admin: SupabaseClient,
+  apiKey: string,
+  userId: string,
+  householdId: string,
+  pluggyAccountId: string,
+  accountId: string,
+) {
+  try {
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const res = await pluggyGet<Page<PluggyBill>>(
+        apiKey,
+        `/bills?accountId=${encodeURIComponent(pluggyAccountId)}&page=${page}&pageSize=100`,
+      );
+      totalPages = res.totalPages ?? 1;
+      const rows = res.results
+        .filter((b) => b.dueDate)
+        .map((b) => ({
+          household_id: householdId,
+          owner_id: userId,
+          account_id: accountId,
+          pluggy_id: b.id,
+          due_date: String(b.dueDate).slice(0, 10),
+          closing_date: b.billClosingDate ? String(b.billClosingDate).slice(0, 10) : null,
+          total_amount: b.totalAmount ?? null,
+          minimum_payment: b.minimumPaymentAmount ?? null,
+          updated_at: new Date().toISOString(),
+        }));
+      if (rows.length) {
+        const { error } = await admin.from("card_bills").upsert(rows, { onConflict: "pluggy_id" });
+        if (error) throw error;
+      }
+      page++;
+    } while (page <= totalPages);
+  } catch (e) {
+    console.error("bills sync failed", pluggyAccountId, e);
+  }
 }
 
 export async function fetchItem(apiKey: string, itemId: string): Promise<PluggyItem> {
@@ -128,6 +181,8 @@ export async function syncItem(
       .select("id")
       .single();
     if (accErr) throw accErr;
+
+    if (acc.type === "CREDIT") await syncBills(admin, apiKey, userId, householdId, acc.id, accRow.id);
 
     // GET /transactions foi descontinuado (410). Usa o endpoint v2 com cursor.
     let after: string | null = null;
