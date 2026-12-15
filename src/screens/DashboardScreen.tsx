@@ -68,15 +68,17 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
   const prevSpent = stats.byMonth[shiftMonth(month, -1)] ?? 0;
   const variation = prevSpent > 0 ? ((stats.spent - prevSpent) / prevSpent) * 100 : null;
 
+  // Todas as categorias com gasto no mês, da maior para a menor.
   const categories = Object.entries(stats.byCategory)
+    .filter(([, value]) => value > 0)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
     .map(([label, value], i) => ({ label, value, color: palette[i % palette.length] }));
 
-  const sortedCategories = Object.entries(stats.byCategory).sort((a, b) => b[1] - a[1]);
-  const top10 = sortedCategories.slice(0, 10).map(([label, value], i) => ({ label, value, color: palette[i % palette.length] }));
-  const othersTotal = sortedCategories.slice(10).reduce((s, [, v]) => s + v, 0);
-  const donutItems = othersTotal > 0 ? [...top10, { label: "Outras", value: othersTotal, color: colors.muted }] : top10;
+  // Rosca: as 5 maiores e o resto somado em "Outras".
+  const TOP = 5;
+  const topCategories = categories.slice(0, TOP);
+  const othersTotal = categories.slice(TOP).reduce((s, c) => s + c.value, 0);
+  const donutItems = othersTotal > 0 ? [...topCategories, { label: "Outras", value: othersTotal, color: colors.muted }] : topCategories;
 
   const last6 = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5)).map((k) => ({
     key: k,
@@ -145,7 +147,7 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
       </Card>
 
       <Card style={{ marginTop: 12 }}>
-        <SectionTitle>Top 10 categorias</SectionTitle>
+        <SectionTitle>Top 5 categorias</SectionTitle>
         {donutItems.length ? (
           <Donut items={donutItems} centerLabel="Gastos no mês" />
         ) : (
