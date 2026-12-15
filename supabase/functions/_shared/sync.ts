@@ -33,6 +33,13 @@ interface PluggyTransaction {
   status?: string;
   currencyCode?: string | null;
   amountInAccountCurrency?: number | null;
+  creditCardMetadata?: {
+    billForecastDate?: string | null;
+    billId?: string | null;
+    installmentNumber?: number | null;
+    totalInstallments?: number | null;
+    purchaseDate?: string | null;
+  } | null;
 }
 interface Page<T> {
   results: T[];
@@ -42,6 +49,12 @@ interface CursorPage<T> {
   next: string | null;
 }
 
+
+/** Aceita só "YYYY-MM" (ou uma data que comece assim). */
+function validMonth(v: string | null | undefined): string | null {
+  const m = v ? String(v).slice(0, 7) : "";
+  return /^\d{4}-\d{2}$/.test(m) ? m : null;
+}
 
 export async function fetchItem(apiKey: string, itemId: string): Promise<PluggyItem> {
   return await pluggyGet<PluggyItem>(apiKey, `/items/${encodeURIComponent(itemId)}`);
@@ -138,6 +151,11 @@ export async function syncItem(
         status: t.status ?? null,
         currency_code: t.currencyCode ?? null,
         amount_in_account_currency: t.amountInAccountCurrency ?? null,
+        bill_month: validMonth(t.creditCardMetadata?.billForecastDate),
+        bill_id: t.creditCardMetadata?.billId ?? null,
+        installment_number: t.creditCardMetadata?.installmentNumber ?? null,
+        total_installments: t.creditCardMetadata?.totalInstallments ?? null,
+        purchase_date: t.creditCardMetadata?.purchaseDate ? String(t.creditCardMetadata.purchaseDate).slice(0, 10) : null,
       }));
       if (rows.length) {
         const { error } = await admin.from("transactions").upsert(rows, { onConflict: "pluggy_id" });

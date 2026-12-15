@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { ScopeBar } from "../components/filters";
-import { brl, isExpense, Scope } from "../lib/finance";
+import { brl, isExpense, Scope, txMonth } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors, palette } from "../theme";
 import { Card } from "../ui";
@@ -25,7 +25,7 @@ export function AccountsScreen({ accounts, transactions, members, scope, onScope
   const spentByAccount = useMemo(() => {
     const r: Record<string, number> = {};
     for (const t of transactions) {
-      if (t.date.slice(0, 7) !== month) continue;
+      if (txMonth(t) !== month) continue;
       if (isExpense(t, accById.get(t.account_id))) r[t.account_id] = (r[t.account_id] ?? 0) + Math.abs(t.amount);
     }
     return r;

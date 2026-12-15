@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { MonthBar, ScopeBar } from "../components/filters";
-import { brl, isExpense, money, Scope } from "../lib/finance";
+import { billLabel, CardMonthMode } from "../lib/billing";
+import { brl, isExpense, money, Scope, txMonth } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors } from "../theme";
 import { Chip, Input } from "../ui";
@@ -21,9 +22,11 @@ interface Props {
   onAccountFilter: (id: string | null) => void;
   onEdit: (t: Transaction) => void;
   onBackToAccounts: () => void;
+  cardMode: CardMonthMode;
+  onCardMode: (m: CardMonthMode) => void;
 }
 
-export function TransactionsScreen({ transactions, accounts, members, scope, onScope, month, onMonth, accountFilter, onAccountFilter, onEdit, onBackToAccounts }: Props) {
+export function TransactionsScreen({ transactions, accounts, members, scope, onScope, month, onMonth, accountFilter, onAccountFilter, onEdit, onBackToAccounts, cardMode, onCardMode }: Props) {
   const [kind, setKind] = useState<Kind>("ALL");
   const [query, setQuery] = useState("");
 
@@ -31,7 +34,7 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
   const nameById = useMemo(() => new Map(members.map((m) => [m.user_id, m.display_name])), [members]);
 
   const filtered = transactions.filter((t) => {
-    if (t.date.slice(0, 7) !== month) return false;
+    if (txMonth(t) !== month) return false;
     if (scope !== "ALL" && t.owner_id !== scope) return false;
     if (accountFilter && t.account_id !== accountFilter) return false;
     if (kind !== "ALL" && accById.get(t.account_id)?.type !== kind) return false;
@@ -69,6 +72,11 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
           <Chip label="Conta" active={kind === "BANK"} onPress={() => setKind("BANK")} />
           <Chip label="Cartão" active={kind === "CREDIT"} onPress={() => setKind("CREDIT")} />
         </View>
+        <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8 }}>
+          <Text style={{ color: colors.muted, marginRight: 8 }}>Cartão por</Text>
+          <Chip label="Fatura" active={cardMode === "BILL"} onPress={() => onCardMode("BILL")} />
+          <Chip label="Data da compra" active={cardMode === "PURCHASE"} onPress={() => onCardMode("PURCHASE")} />
+        </View>
         {filteredAccount && (
           <View style={{ flexDirection: "row", marginTop: 6 }}>
             <Chip label={`${filteredAccount.name}  ✕`} active onPress={() => onAccountFilter(null)} />
@@ -95,6 +103,13 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
                   {t.date.slice(0, 10).split("-").reverse().join("/")} · {nameById.get(t.owner_id)} · {accById.get(t.account_id)?.name}
                 </Text>
                 {t.category && <Text style={{ color: t.category_edited ? colors.primary : colors.muted, fontSize: 12 }}>{t.category}</Text>}
+                {(t.bill_month_effective || (t.total_installments ?? 0) > 1) && (
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>
+                    {t.bill_month_effective ? `Fatura ${t.bill_estimated ? "≈ " : ""}${billLabel(t.bill_month_effective)}` : ""}
+                    {t.bill_month_effective && (t.total_installments ?? 0) > 1 ? " · " : ""}
+                    {(t.total_installments ?? 0) > 1 ? `Parcela ${t.installment_number ?? "?"}/${t.total_installments}` : ""}
+                  </Text>
+                )}
               </View>
               <View style={{ alignItems: "flex-end" }}>
                 <Text style={{ color: expense ? colors.red : colors.green, fontWeight: "700" }}>

@@ -3,7 +3,9 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, BackHandler, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BankFilterContext, BankOption } from "./src/lib/bankFilter";
+import { assignMonths, CardMonthMode } from "./src/lib/billing";
 import { PrivacyProvider, usePrivacy } from "./src/lib/privacy";
 import { CategoryEditor, DEFAULT_CATEGORIES } from "./src/components/CategoryEditor";
 import { BillEditor, BillEditorState } from "./src/components/BillEditor";
@@ -57,6 +59,16 @@ function Main() {
   const [month, setMonth] = useState(currentMonth());
   const [accountFilter, setAccountFilter] = useState<string | null>(null);
   const [bank, setBank] = useState<string>("ALL");
+  const [cardMode, setCardModeState] = useState<CardMonthMode>("BILL");
+  useEffect(() => {
+    AsyncStorage.getItem("cardMonthMode")
+      .then((v) => { if (v === "PURCHASE") setCardModeState("PURCHASE"); })
+      .catch(() => {});
+  }, []);
+  const setCardMode = useCallback((m: CardMonthMode) => {
+    setCardModeState(m);
+    AsyncStorage.setItem("cardMonthMode", m).catch(() => {});
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -104,7 +116,10 @@ function Main() {
     else setHousehold(undefined);
   }, [session, load]);
 
-  const transactions = useMemo(() => applyCategories(rawTransactions, rules), [rawTransactions, rules]);
+  const transactions = useMemo(
+    () => assignMonths(applyCategories(rawTransactions, rules), rawAccounts, cardMode),
+    [rawTransactions, rules, rawAccounts, cardMode],
+  );
   const accounts = useMemo(() => labelAccounts(rawAccounts, items), [rawAccounts, items]);
   const itemLabels = useMemo(
     () => Object.fromEntries(items.map((i) => [i.id, itemLabel(i, rawAccounts.filter((a) => a.pluggy_item_id === i.id))])),
@@ -222,6 +237,7 @@ function Main() {
               accountFilter={accountFilter} onAccountFilter={setAccountFilter}
               onEdit={setEditing}
               onBackToAccounts={() => leaveAccount(backToAccounts)}
+              cardMode={cardMode} onCardMode={setCardMode}
             />
           )}
           {tab === "banks" && (

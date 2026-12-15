@@ -87,6 +87,9 @@ export function isIncome(t: Transaction, acc?: Account): boolean {
   return t.type === "CREDIT";
 }
 
+/** Mês em que a transação aparece (fatura para cartão, quando escolhido). */
+export const txMonth = (t: Transaction) => t.month_key ?? t.date.slice(0, 7);
+
 // Datas do Pluggy vêm à meia-noite UTC; usar a parte da data evita deslocar o dia.
 export const dayKey = (t: Transaction) => t.date.slice(0, 10);
 export const monthKeyOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;

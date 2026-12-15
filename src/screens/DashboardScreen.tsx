@@ -4,7 +4,7 @@ import { BillAlerts } from "../components/BillAlerts";
 import { BillInstance } from "../lib/bills";
 import { HBars, SpendingCalendar, StackedBar, VBars } from "../components/charts";
 import { MonthBar, ScopeBar } from "../components/filters";
-import { brl, dayKey, isExpense, isIncome, monthKeyOf, monthLabel, Scope, shiftMonth, shortMonth } from "../lib/finance";
+import { brl, dayKey, isExpense, isIncome, monthKeyOf, monthLabel, Scope, shiftMonth, shortMonth, txMonth } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors, palette } from "../theme";
 import { EyeToggle } from "../components/EyeToggle";
@@ -47,13 +47,14 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
     let income = 0;
     for (const t of scopedTx) {
       const acc = accById.get(t.account_id);
-      const m = t.date.slice(0, 7);
+      const m = txMonth(t);
       if (isExpense(t, acc)) {
         const v = Math.abs(t.amount);
         byMonth[m] = (byMonth[m] ?? 0) + v;
+        // O calendário mostra o dia em que o dinheiro foi gasto, mesmo se a compra cair na fatura de outro mês.
+        if (t.date.slice(0, 7) === month) byDay[dayKey(t)] = (byDay[dayKey(t)] ?? 0) + v;
         if (m === month) {
           spent += v;
-          byDay[dayKey(t)] = (byDay[dayKey(t)] ?? 0) + v;
           const c = t.category ?? "Outros";
           byCategory[c] = (byCategory[c] ?? 0) + v;
         }
@@ -154,6 +155,7 @@ export function DashboardScreen({ transactions, accounts, members, scope, onScop
 
       <Card style={{ marginTop: 12 }}>
         <SectionTitle>Calendário de gastos</SectionTitle>
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: -6, marginBottom: 8 }}>Pela data da compra</Text>
         <SpendingCalendar month={month} byDay={stats.byDay} selected={selectedDay} onSelect={(d) => setSelectedDay(d === selectedDay ? null : d)} />
         {selectedDay && (
           <View style={{ marginTop: 12 }}>

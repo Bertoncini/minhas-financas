@@ -56,6 +56,16 @@ export interface Transaction {
   original_currency?: string;
   /** true quando a compra é em outra moeda e o banco não enviou o valor em reais. */
   unconverted?: boolean;
+  /** Cartão: fatura (YYYY-MM) e parcela, quando o banco envia. */
+  bill_month?: string | null;
+  bill_id?: string | null;
+  installment_number?: number | null;
+  total_installments?: number | null;
+  purchase_date?: string | null;
+  /** Preenchidos pelo app: mês em que a transação aparece e fatura usada (do banco ou estimada). */
+  month_key?: string;
+  bill_month_effective?: string;
+  bill_estimated?: boolean;
 }
 
 export interface CategoryRule {
@@ -80,7 +90,7 @@ export async function fetchAllTransactions(): Promise<Transaction[]> {
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
       .from("transactions")
-      .select("id, owner_id, account_id, description, amount, type, date, category, category_override, currency_code, amount_in_account_currency")
+      .select("id, owner_id, account_id, description, amount, type, date, category, category_override, currency_code, amount_in_account_currency, bill_month, bill_id, installment_number, total_installments, purchase_date")
       .order("date", { ascending: false })
       .order("id")
       .range(from, from + PAGE_SIZE - 1);
