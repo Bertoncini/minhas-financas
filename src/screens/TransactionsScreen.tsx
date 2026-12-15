@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { MonthBar, ScopeBar } from "../components/filters";
 import { billLabel, CardMonthMode } from "../lib/billing";
-import { brl, isExpense, money, Scope, txMonth } from "../lib/finance";
+import { brl, isExpense, money, norm, Scope, txMonth } from "../lib/finance";
 import { Account, Member, Transaction } from "../lib/supabase";
 import { colors } from "../theme";
 import { Chip, Input } from "../ui";
@@ -33,12 +33,17 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
   const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const nameById = useMemo(() => new Map(members.map((m) => [m.user_id, m.display_name])), [members]);
 
+  const q = norm(query);
   const filtered = transactions.filter((t) => {
     if (txMonth(t) !== month) return false;
     if (scope !== "ALL" && t.owner_id !== scope) return false;
     if (accountFilter && t.account_id !== accountFilter) return false;
     if (kind !== "ALL" && accById.get(t.account_id)?.type !== kind) return false;
-    if (query && !(t.description ?? "").toLowerCase().includes(query.toLowerCase())) return false;
+    if (q) {
+      // Descrição, categoria exibida e categoria original do banco; sem diferenciar maiúsculas nem acentos.
+      const text = norm([t.description, t.category, t.category_original].filter(Boolean).join(" "));
+      if (!text.includes(q)) return false;
+    }
     return true;
   });
 
@@ -82,7 +87,7 @@ export function TransactionsScreen({ transactions, accounts, members, scope, onS
             <Chip label={`${filteredAccount.name}  ✕`} active onPress={() => onAccountFilter(null)} />
           </View>
         )}
-        <Input placeholder="Buscar" value={query} onChangeText={setQuery} />
+        <Input placeholder="Buscar por descrição ou categoria" value={query} onChangeText={setQuery} />
         <MonthBar month={month} onChange={onMonth} />
         <Text style={{ color: colors.muted, marginBottom: 8 }}>
           Gastos: <Text style={{ color: colors.text, fontWeight: "700" }}>{brl(spent)}</Text>
